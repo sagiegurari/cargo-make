@@ -26,15 +26,23 @@
 * **post-audit** - No Description.
 * **post-ci-flow** - No Description.
 * **post-outdated** - No Description.
+* **post-sort-dependencies** - No Description.
+* **post-typos** - No Description.
 * **post-unused-dependencies** - No Description.
 * **post-verify-project** - No Description.
 * **post-workspace-ci-flow** - No Description.
 * **pre-audit** - No Description.
 * **pre-ci-flow** - No Description.
 * **pre-outdated** - No Description.
+* **pre-sort-dependencies** - No Description.
+* **pre-typos** - No Description.
 * **pre-unused-dependencies** - No Description.
 * **pre-verify-project** - No Description.
 * **pre-workspace-ci-flow** - No Description.
+* **sort-dependencies** - Sorts cargo dependencies via cargo-sort plugin.
+* **sort-dependencies-flow** - Runs sort dependencies flow.
+* **typos** - Checks for typos via typos-cli.
+* **typos-flow** - Runs typos flow.
 * **unused-dependencies** - Checks for unused dependencies.
 * **unused-dependencies-flow** - Checks for unused dependencies.
 * **verify-project** - Runs verify-project cargo plugin.

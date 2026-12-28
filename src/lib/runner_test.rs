@@ -1020,7 +1020,10 @@ fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
 let base_path = std::env::var("RUST_SCRIPT_BASE_PATH").expect("RUST_SCRIPT_BASE_PATH should always be set by rust-script");
 std::fs::write(r#"{}"#, base_path)?
                 "##,
-                condition_script_output_file.to_str().unwrap().replace('\\', "/")
+                condition_script_output_file
+                    .to_str()
+                    .unwrap()
+                    .replace('\\', "/")
             ))),
             script_runner_args: Some(
                 ["--base-path", dummy_path.as_str()]

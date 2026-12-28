@@ -18,17 +18,17 @@
 <a href=#18 id=18 data-nosnippet>18</a>}
 <a href=#19 id=19 data-nosnippet>19</a>
 <a href=#20 id=20 data-nosnippet>20</a><span class="kw">fn </span>normalize_additional_profiles(profiles: <span class="kw-2">&amp;</span>Vec&lt;String&gt;) -&gt; Vec&lt;String&gt; {
-<a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">let </span><span class="kw-2">mut </span>nomralized_profiles = <span class="macro">vec!</span>[];
+<a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">let </span><span class="kw-2">mut </span>normalized_profiles = <span class="macro">vec!</span>[];
 <a href=#22 id=22 data-nosnippet>22</a>
 <a href=#23 id=23 data-nosnippet>23</a>    <span class="kw">for </span>profile <span class="kw">in </span>profiles {
 <a href=#24 id=24 data-nosnippet>24</a>        <span class="kw">let </span>profile_normalized = normalize_profile(profile);
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a>        <span class="kw">if </span>!profile_normalized.is_empty() {
-<a href=#27 id=27 data-nosnippet>27</a>            nomralized_profiles.push(profile_normalized);
+<a href=#27 id=27 data-nosnippet>27</a>            normalized_profiles.push(profile_normalized);
 <a href=#28 id=28 data-nosnippet>28</a>        }
 <a href=#29 id=29 data-nosnippet>29</a>    }
 <a href=#30 id=30 data-nosnippet>30</a>
-<a href=#31 id=31 data-nosnippet>31</a>    nomralized_profiles
+<a href=#31 id=31 data-nosnippet>31</a>    normalized_profiles
 <a href=#32 id=32 data-nosnippet>32</a>}
 <a href=#33 id=33 data-nosnippet>33</a>
 <a href=#34 id=34 data-nosnippet>34</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get() -&gt; String {
@@ -52,8 +52,8 @@
 <a href=#52 id=52 data-nosnippet>52</a>}
 <a href=#53 id=53 data-nosnippet>53</a>
 <a href=#54 id=54 data-nosnippet>54</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_additional(profiles: <span class="kw-2">&amp;</span>Vec&lt;String&gt;) {
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">let </span>nomralized_profiles = normalize_additional_profiles(profiles);
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">let </span>normalized_profiles = normalize_additional_profiles(profiles);
 <a href=#56 id=56 data-nosnippet>56</a>
-<a href=#57 id=57 data-nosnippet>57</a>    envmnt::set_list(ADDITIONAL_PROFILES_ENV_KEY, <span class="kw-2">&amp;</span>nomralized_profiles);
+<a href=#57 id=57 data-nosnippet>57</a>    envmnt::set_list(ADDITIONAL_PROFILES_ENV_KEY, <span class="kw-2">&amp;</span>normalized_profiles);
 <a href=#58 id=58 data-nosnippet>58</a>}
 </code></pre></div></section></main></body></html>

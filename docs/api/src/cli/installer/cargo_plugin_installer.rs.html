@@ -134,70 +134,76 @@
 <a href=#134 id=134 data-nosnippet>134</a>
 <a href=#135 id=135 data-nosnippet>135</a>    <span class="kw">let </span>skip_crate_name = should_skip_crate_name(args);
 <a href=#136 id=136 data-nosnippet>136</a>    <span class="kw">if </span>!skip_crate_name {
-<a href=#137 id=137 data-nosnippet>137</a>        <span class="comment">// add locked flags
-<a href=#138 id=138 data-nosnippet>138</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(version) = version_option {
-<a href=#139 id=139 data-nosnippet>139</a>            <span class="kw">if </span>envmnt::is(<span class="string">"CARGO_MAKE_CRATE_INSTALLATION_LOCKED"</span>) {
-<a href=#140 id=140 data-nosnippet>140</a>                install_args.push(<span class="string">"--locked"</span>.to_string());
-<a href=#141 id=141 data-nosnippet>141</a>                install_args.push(<span class="string">"--version"</span>.to_string());
-<a href=#142 id=142 data-nosnippet>142</a>                install_args.push(version.to_string());
-<a href=#143 id=143 data-nosnippet>143</a>            }
-<a href=#144 id=144 data-nosnippet>144</a>        }
-<a href=#145 id=145 data-nosnippet>145</a>
-<a href=#146 id=146 data-nosnippet>146</a>        install_args.push(crate_name.to_string());
-<a href=#147 id=147 data-nosnippet>147</a>    }
-<a href=#148 id=148 data-nosnippet>148</a>
-<a href=#149 id=149 data-nosnippet>149</a>    install_args
-<a href=#150 id=150 data-nosnippet>150</a>}
+<a href=#137 id=137 data-nosnippet>137</a>        <span class="comment">// #970: --locked by default for crates.io installs so a broken
+<a href=#138 id=138 data-nosnippet>138</a>        // transitive dependency release cannot break installation.
+<a href=#139 id=139 data-nosnippet>139</a>        // Opt out with CARGO_MAKE_CRATE_INSTALLATION_LOCKED=false.
+<a href=#140 id=140 data-nosnippet>140</a>        </span><span class="kw">let </span>locked_opt_out = envmnt::get_or(<span class="string">"CARGO_MAKE_CRATE_INSTALLATION_LOCKED"</span>, <span class="string">"true"</span>)
+<a href=#141 id=141 data-nosnippet>141</a>            .eq_ignore_ascii_case(<span class="string">"false"</span>);
+<a href=#142 id=142 data-nosnippet>142</a>        <span class="kw">let </span>already_locked = install_args.iter().any(|arg| arg == <span class="string">"--locked"</span>);
+<a href=#143 id=143 data-nosnippet>143</a>        <span class="kw">if </span>!locked_opt_out &amp;&amp; !already_locked {
+<a href=#144 id=144 data-nosnippet>144</a>            install_args.push(<span class="string">"--locked"</span>.to_string());
+<a href=#145 id=145 data-nosnippet>145</a>        }
+<a href=#146 id=146 data-nosnippet>146</a>
+<a href=#147 id=147 data-nosnippet>147</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(version) = version_option {
+<a href=#148 id=148 data-nosnippet>148</a>            install_args.push(<span class="string">"--version"</span>.to_string());
+<a href=#149 id=149 data-nosnippet>149</a>            install_args.push(version.to_string());
+<a href=#150 id=150 data-nosnippet>150</a>        }
 <a href=#151 id=151 data-nosnippet>151</a>
-<a href=#152 id=152 data-nosnippet>152</a><span class="comment">// The eight parameters are independent install options forwarded from the
-<a href=#153 id=153 data-nosnippet>153</a>// task configuration; grouping them would churn every call site for no gain.
-<a href=#154 id=154 data-nosnippet>154</a></span><span class="attr">#[allow(clippy::too_many_arguments)]
-<a href=#155 id=155 data-nosnippet>155</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_crate(
-<a href=#156 id=156 data-nosnippet>156</a>    toolchain: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;ToolchainSpecifier&gt;,
-<a href=#157 id=157 data-nosnippet>157</a>    cargo_command: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
-<a href=#158 id=158 data-nosnippet>158</a>    crate_name: <span class="kw-2">&amp;</span>str,
-<a href=#159 id=159 data-nosnippet>159</a>    args: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;Vec&lt;String&gt;&gt;,
-<a href=#160 id=160 data-nosnippet>160</a>    validate: bool,
-<a href=#161 id=161 data-nosnippet>161</a>    min_version: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#162 id=162 data-nosnippet>162</a>    install_command: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#163 id=163 data-nosnippet>163</a>    allow_force: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;bool&gt;,
-<a href=#164 id=164 data-nosnippet>164</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), CargoMakeError&gt; {
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span>installed = <span class="kw">match </span>cargo_command {
-<a href=#166 id=166 data-nosnippet>166</a>        <span class="prelude-val">Some</span>(cargo_command) =&gt; is_crate_installed(toolchain, cargo_command),
-<a href=#167 id=167 data-nosnippet>167</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
-<a href=#168 id=168 data-nosnippet>168</a>    }<span class="question-mark">?</span>;
-<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">let </span><span class="kw-2">mut </span>force = <span class="bool-val">false</span>;
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="kw">let </span>allow_force_value = allow_force.unwrap_or(<span class="bool-val">true</span>);
-<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">let </span>run_installation = <span class="kw">if </span>!installed {
-<a href=#172 id=172 data-nosnippet>172</a>        <span class="bool-val">true
-<a href=#173 id=173 data-nosnippet>173</a>    </span>} <span class="kw">else if </span>toolchain.is_none() {
-<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">match </span><span class="kw-2">*</span>min_version {
-<a href=#175 id=175 data-nosnippet>175</a>            <span class="prelude-val">Some</span>(<span class="kw-2">ref </span>version) =&gt; {
-<a href=#176 id=176 data-nosnippet>176</a>                <span class="kw">if </span>crate_version_check::is_min_version_valid(crate_name, version, <span class="prelude-val">None</span>) {
-<a href=#177 id=177 data-nosnippet>177</a>                    <span class="bool-val">false
-<a href=#178 id=178 data-nosnippet>178</a>                </span>} <span class="kw">else </span>{
-<a href=#179 id=179 data-nosnippet>179</a>                    force = allow_force_value;
-<a href=#180 id=180 data-nosnippet>180</a>                    <span class="bool-val">true
-<a href=#181 id=181 data-nosnippet>181</a>                </span>}
-<a href=#182 id=182 data-nosnippet>182</a>            }
-<a href=#183 id=183 data-nosnippet>183</a>            <span class="prelude-val">None </span>=&gt; <span class="bool-val">false</span>,
-<a href=#184 id=184 data-nosnippet>184</a>        }
-<a href=#185 id=185 data-nosnippet>185</a>    } <span class="kw">else </span>{
-<a href=#186 id=186 data-nosnippet>186</a>        <span class="bool-val">false
-<a href=#187 id=187 data-nosnippet>187</a>    </span>};
-<a href=#188 id=188 data-nosnippet>188</a>
-<a href=#189 id=189 data-nosnippet>189</a>    <span class="kw">if </span>run_installation {
-<a href=#190 id=190 data-nosnippet>190</a>        <span class="kw">let </span>install_args =
-<a href=#191 id=191 data-nosnippet>191</a>            get_install_crate_args(crate_name, force, args, min_version, install_command);
-<a href=#192 id=192 data-nosnippet>192</a>
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">match </span>toolchain {
-<a href=#194 id=194 data-nosnippet>194</a>            <span class="prelude-val">Some</span>(<span class="kw-2">ref </span>toolchain_string) =&gt; {
-<a href=#195 id=195 data-nosnippet>195</a>                <span class="kw">let </span>command_spec = wrap_command(toolchain_string, <span class="string">"cargo"</span>, <span class="kw-2">&amp;</span><span class="prelude-val">Some</span>(install_args));
-<a href=#196 id=196 data-nosnippet>196</a>                command::run_command(<span class="kw-2">&amp;</span>command_spec.command, <span class="kw-2">&amp;</span>command_spec.args, validate)<span class="question-mark">?
-<a href=#197 id=197 data-nosnippet>197</a>            </span>}
-<a href=#198 id=198 data-nosnippet>198</a>            <span class="prelude-val">None </span>=&gt; command::run_command(<span class="string">"cargo"</span>, <span class="kw-2">&amp;</span><span class="prelude-val">Some</span>(install_args), validate)<span class="question-mark">?</span>,
-<a href=#199 id=199 data-nosnippet>199</a>        };
-<a href=#200 id=200 data-nosnippet>200</a>    }
-<a href=#201 id=201 data-nosnippet>201</a>    <span class="prelude-val">Ok</span>(())
-<a href=#202 id=202 data-nosnippet>202</a>}
+<a href=#152 id=152 data-nosnippet>152</a>        install_args.push(crate_name.to_string());
+<a href=#153 id=153 data-nosnippet>153</a>    }
+<a href=#154 id=154 data-nosnippet>154</a>
+<a href=#155 id=155 data-nosnippet>155</a>    install_args
+<a href=#156 id=156 data-nosnippet>156</a>}
+<a href=#157 id=157 data-nosnippet>157</a>
+<a href=#158 id=158 data-nosnippet>158</a><span class="comment">// The eight parameters are independent install options forwarded from the
+<a href=#159 id=159 data-nosnippet>159</a>// task configuration; grouping them would churn every call site for no gain.
+<a href=#160 id=160 data-nosnippet>160</a></span><span class="attr">#[allow(clippy::too_many_arguments)]
+<a href=#161 id=161 data-nosnippet>161</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_crate(
+<a href=#162 id=162 data-nosnippet>162</a>    toolchain: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;ToolchainSpecifier&gt;,
+<a href=#163 id=163 data-nosnippet>163</a>    cargo_command: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
+<a href=#164 id=164 data-nosnippet>164</a>    crate_name: <span class="kw-2">&amp;</span>str,
+<a href=#165 id=165 data-nosnippet>165</a>    args: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;Vec&lt;String&gt;&gt;,
+<a href=#166 id=166 data-nosnippet>166</a>    validate: bool,
+<a href=#167 id=167 data-nosnippet>167</a>    min_version: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#168 id=168 data-nosnippet>168</a>    install_command: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#169 id=169 data-nosnippet>169</a>    allow_force: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;bool&gt;,
+<a href=#170 id=170 data-nosnippet>170</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), CargoMakeError&gt; {
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">let </span>installed = <span class="kw">match </span>cargo_command {
+<a href=#172 id=172 data-nosnippet>172</a>        <span class="prelude-val">Some</span>(cargo_command) =&gt; is_crate_installed(toolchain, cargo_command),
+<a href=#173 id=173 data-nosnippet>173</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
+<a href=#174 id=174 data-nosnippet>174</a>    }<span class="question-mark">?</span>;
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">let </span><span class="kw-2">mut </span>force = <span class="bool-val">false</span>;
+<a href=#176 id=176 data-nosnippet>176</a>    <span class="kw">let </span>allow_force_value = allow_force.unwrap_or(<span class="bool-val">true</span>);
+<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">let </span>run_installation = <span class="kw">if </span>!installed {
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="bool-val">true
+<a href=#179 id=179 data-nosnippet>179</a>    </span>} <span class="kw">else if </span>toolchain.is_none() {
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">match </span><span class="kw-2">*</span>min_version {
+<a href=#181 id=181 data-nosnippet>181</a>            <span class="prelude-val">Some</span>(<span class="kw-2">ref </span>version) =&gt; {
+<a href=#182 id=182 data-nosnippet>182</a>                <span class="kw">if </span>crate_version_check::is_min_version_valid(crate_name, version, <span class="prelude-val">None</span>) {
+<a href=#183 id=183 data-nosnippet>183</a>                    <span class="bool-val">false
+<a href=#184 id=184 data-nosnippet>184</a>                </span>} <span class="kw">else </span>{
+<a href=#185 id=185 data-nosnippet>185</a>                    force = allow_force_value;
+<a href=#186 id=186 data-nosnippet>186</a>                    <span class="bool-val">true
+<a href=#187 id=187 data-nosnippet>187</a>                </span>}
+<a href=#188 id=188 data-nosnippet>188</a>            }
+<a href=#189 id=189 data-nosnippet>189</a>            <span class="prelude-val">None </span>=&gt; <span class="bool-val">false</span>,
+<a href=#190 id=190 data-nosnippet>190</a>        }
+<a href=#191 id=191 data-nosnippet>191</a>    } <span class="kw">else </span>{
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="bool-val">false
+<a href=#193 id=193 data-nosnippet>193</a>    </span>};
+<a href=#194 id=194 data-nosnippet>194</a>
+<a href=#195 id=195 data-nosnippet>195</a>    <span class="kw">if </span>run_installation {
+<a href=#196 id=196 data-nosnippet>196</a>        <span class="kw">let </span>install_args =
+<a href=#197 id=197 data-nosnippet>197</a>            get_install_crate_args(crate_name, force, args, min_version, install_command);
+<a href=#198 id=198 data-nosnippet>198</a>
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="kw">match </span>toolchain {
+<a href=#200 id=200 data-nosnippet>200</a>            <span class="prelude-val">Some</span>(<span class="kw-2">ref </span>toolchain_string) =&gt; {
+<a href=#201 id=201 data-nosnippet>201</a>                <span class="kw">let </span>command_spec = wrap_command(toolchain_string, <span class="string">"cargo"</span>, <span class="kw-2">&amp;</span><span class="prelude-val">Some</span>(install_args));
+<a href=#202 id=202 data-nosnippet>202</a>                command::run_command(<span class="kw-2">&amp;</span>command_spec.command, <span class="kw-2">&amp;</span>command_spec.args, validate)<span class="question-mark">?
+<a href=#203 id=203 data-nosnippet>203</a>            </span>}
+<a href=#204 id=204 data-nosnippet>204</a>            <span class="prelude-val">None </span>=&gt; command::run_command(<span class="string">"cargo"</span>, <span class="kw-2">&amp;</span><span class="prelude-val">Some</span>(install_args), validate)<span class="question-mark">?</span>,
+<a href=#205 id=205 data-nosnippet>205</a>        };
+<a href=#206 id=206 data-nosnippet>206</a>    }
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="prelude-val">Ok</span>(())
+<a href=#208 id=208 data-nosnippet>208</a>}
 </code></pre></div></section></main></body></html>

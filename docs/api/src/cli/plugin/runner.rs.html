@@ -98,7 +98,7 @@
 <a href=#98 id=98 data-nosnippet>98</a>                <span class="prelude-val">Err</span>(error) =&gt; <span class="macro">error!</span>(<span class="string">"Error while running plugin: {}"</span>, error),
 <a href=#99 id=99 data-nosnippet>99</a>            };
 <a href=#100 id=100 data-nosnippet>100</a>
-<a href=#101 id=101 data-nosnippet>101</a>            <span class="comment">// revert to originl working directory
+<a href=#101 id=101 data-nosnippet>101</a>            <span class="comment">// revert to original working directory
 <a href=#102 id=102 data-nosnippet>102</a>            </span><span class="kw">if let </span><span class="prelude-val">Ok</span>(directory_path) = directory {
 <a href=#103 id=103 data-nosnippet>103</a>                <span class="kw">let </span>path = directory_path.to_string_lossy().into_owned();
 <a href=#104 id=104 data-nosnippet>104</a>                environment::setup_cwd(<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>path));
