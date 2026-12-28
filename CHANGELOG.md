@@ -1,6 +1,6 @@
 ## CHANGELOG
 
-### v0.37.27 (2026-12-28)
+### v0.38.0 (2026-12-28)
 
 * Enhancement: --locked is now added by default to crate installations, opt out via CARGO_MAKE_CRATE_INSTALLATION_LOCKED=false #970
 * Bug Fix: Env reordering now applies to complex (decode/profile) values at set time #1222 #985
