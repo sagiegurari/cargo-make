@@ -622,6 +622,9 @@ pub struct InstallCargoPluginInfo {
     pub crate_name: Option<String>,
     /// Minimal version
     pub min_version: Option<String>,
+    /// Unsupported exact version (use min_version instead); kept so specifying
+    /// it reports an error instead of being silently ignored (#1321)
+    pub version: Option<String>,
     /// Optional alternate 'install' command
     pub install_command: Option<String>,
     /// Optional add force flag (if needed), default is true
@@ -648,6 +651,11 @@ impl PartialEq for InstallCargoPluginInfo {
             },
             None => other.min_version.is_none(),
         };
+        if !same {
+            return false;
+        }
+
+        same = self.version == other.version;
         if !same {
             return false;
         }
@@ -1347,17 +1355,15 @@ impl Task {
                     ));
                 }
 
+                if self.freebsd_alias.is_some() {
+                    self.freebsd_alias = Some(get_namespaced_task_name(
+                        namespace,
+                        &self.freebsd_alias.clone().unwrap(),
+                    ));
+                }
+
                 if self.run_task.is_some() {
                     let mut run_task = self.run_task.clone().unwrap();
-                    if self.freebsd_alias.is_some() {
-                        self.freebsd_alias = Some(get_namespaced_task_name(
-                            namespace,
-                            &self.freebsd_alias.clone().unwrap(),
-                        ));
-                    }
-
-                    if self.run_task.is_some() {
-                        let mut run_task = self.run_task.clone().unwrap();
 
                     run_task = match run_task {
                         RunTaskInfo::Name(value) => {
@@ -1680,15 +1686,8 @@ impl Task {
             self.windows.clone()
         } else if platform_name == "mac" {
             self.mac.clone()
-            match self.mac {
-                Some(ref value) => Some(value.clone()),
-                _ => None,
-            }
         } else if platform_name == "freebsd" {
-            match self.freebsd {
-                Some(ref value) => Some(value.clone()),
-                _ => None,
-            }
+            self.freebsd.clone()
         } else {
             self.linux.clone()
         }
@@ -1702,8 +1701,14 @@ impl Task {
 
                 Task {
                     clear: self.clear,
-                    description: self.description.clone(),
-                    category: self.category.clone(),
+                    description: override_task
+                        .description
+                        .clone()
+                        .or_else(|| self.description.clone()),
+                    category: override_task
+                        .category
+                        .clone()
+                        .or_else(|| self.category.clone()),
                     disabled: override_task.disabled,
                     private: override_task.private,
                     deprecated: override_task.deprecated.clone(),
@@ -1859,6 +1864,10 @@ impl Task {
 pub struct PlatformOverrideTask {
     /// if true, it should ignore all data in base task
     pub clear: Option<bool>,
+    /// The task description (#1266)
+    pub description: Option<String>,
+    /// The task category (#1266)
+    pub category: Option<String>,
     /// if true, the command/script of this task will not be invoked, dependencies however will be
     pub disabled: Option<bool>,
     /// if true, the task is hidden from the list of available tasks and also cannot be invoked directly from cli
@@ -1926,6 +1935,14 @@ impl PlatformOverrideTask {
         };
 
         if copy_values {
+            if self.description.is_none() && task.description.is_some() {
+                self.description = task.description.clone();
+            }
+
+            if self.category.is_none() && task.category.is_some() {
+                self.category = task.category.clone();
+            }
+
             if self.disabled.is_none() && task.disabled.is_some() {
                 self.disabled = task.disabled;
             }

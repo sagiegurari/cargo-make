@@ -41,7 +41,7 @@ enum RelativeTo {
 fn merge_tasks(
     base: &mut IndexMap<String, Task>,
     extended: &mut IndexMap<String, Task>,
-    merge_task_env: bool,
+    _merge_task_env: bool,
 ) -> IndexMap<String, Task> {
     let mut merged = IndexMap::<String, Task>::new();
 
@@ -61,7 +61,7 @@ fn merge_tasks(
                 merged_task.extend(value);
                 merged_task.extend(&task);
 
-                if merge_task_env && value.env.is_some() && task.env.is_some() {
+                if value.env.is_some() && task.env.is_some() {
                     let extended_env = task.env.clone().unwrap();
                     let clear = task.clear.unwrap_or(false);
                     if extended_env.len() == 2
@@ -70,7 +70,12 @@ fn merge_tasks(
                             .contains_key("CARGO_MAKE_CURRENT_TASK_INITIAL_MAKEFILE_DIRECTORY")
                         && !clear
                     {
-                        let base_env = value.env.clone().unwrap();
+                        // #1111: empty override only carries injected file-location
+                        // meta keys; keep base env and overlay the meta keys
+                        let mut base_env = value.env.clone().unwrap();
+                        for (env_key, env_value) in extended_env {
+                            base_env.insert(env_key, env_value);
+                        }
                         merged_task.env = Some(base_env);
                     }
                 }
@@ -242,12 +247,9 @@ fn load_descriptor_extended_makefiles(
     visited_files: &mut HashSet<String>,
 ) -> Result<ExternalConfig, CargoMakeError> {
     match extend_struct {
-        Extend::Path(base_file) => {
-            load_external_descriptor(parent_path, base_file, true, false, RelativeTo::Makefile)
-        }
         Extend::Path(base_file) => load_external_descriptor(
             parent_path,
-            &base_file,
+            base_file,
             true,
             false,
             RelativeTo::Makefile,
@@ -362,8 +364,11 @@ fn load_external_descriptor(
             debug!("project root: {:#?}", project_root);
             match project_root {
                 Some(crate_dir) => {
-                    let crate_parent_path = PathBuf::from(&crate_dir).join("..");
-                    let workspace_root = environment::get_project_root_for_path(&crate_parent_path);
+                    // #1329: use real parent, not literal ".." (parent() would
+                    // pop the ".." and loop forever for nested members)
+                    let workspace_root = Path::new(&crate_dir)
+                        .parent()
+                        .and_then(environment::get_project_root_for_path);
                     debug!("workspace root: {:#?}", workspace_root);
                     match workspace_root {
                         Some(workspace_dir) => workspace_dir.clone(),
@@ -399,13 +404,11 @@ fn load_external_descriptor(
 
         file_config = add_file_location_info(file_config, &absolute_file_path);
 
-        run_load_script(&file_config)?;
-
-        // Mark the file as visited so the next time we see it in the same extend tree
-        // we know that this is a recursive/circular extend
+        // Mark as in-progress before recursing; removed afterwards so
+        // legitimate diamond extends (shared base via two paths) still work
         visited_files.insert(absolute_file_path.clone());
 
-        match file_config.extend {
+        let load_result = run_load_script(&file_config).and_then(|_| match file_config.extend {
             Some(ref extend_struct) => {
                 let parent_path_buf = Path::new(&file_path_string).join("..");
                 let parent_path = file_path
@@ -416,13 +419,14 @@ fn load_external_descriptor(
                 debug!("External config parent path: {}", parent_path);
 
                 let base_file_config =
-                    load_descriptor_extended_makefiles(parent_path, extend_struct)?;
-                    load_descriptor_extended_makefiles(&parent_path, extend_struct, visited_files)?;
+                    load_descriptor_extended_makefiles(parent_path, extend_struct, visited_files)?;
 
                 merge_external_configs(file_config.clone(), base_file_config)
             }
             None => Ok(file_config),
-        }
+        });
+        visited_files.remove(&absolute_file_path);
+        load_result
     } else if force {
         error!("Descriptor file: {:#?} not found.", file_path);
         Err(CargoMakeError::NotFound(format!(

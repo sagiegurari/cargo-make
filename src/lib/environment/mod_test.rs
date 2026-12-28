@@ -1996,3 +1996,39 @@ fn setup_env_for_project_workspace_no_main_crate() {
     assert!(envmnt::is_equal("CARGO_MAKE_PROJECT_NAME", "workspace1"));
     assert!(!envmnt::exists("CARGO_MAKE_PROJECT_VERSION"));
 }
+
+#[test]
+fn set_env_for_decode_info_condition_env_not_set() {
+    // #1018 regression: decode must not overwrite when env_not_set fails
+    envmnt::set("ENV_DECODE_CONDITION_TEST", "original");
+    let mut mapping = HashMap::new();
+    mapping.insert("key1".to_string(), "value1".to_string());
+    let condition = TaskCondition {
+        condition_type: None,
+        fail_message: None,
+        profiles: None,
+        os: None,
+        platforms: None,
+        channels: None,
+        env_set: None,
+        env_not_set: Some(vec!["ENV_DECODE_CONDITION_TEST".to_string()]),
+        env_true: None,
+        env_false: None,
+        env: None,
+        env_not: None,
+        env_contains: None,
+        rust_version: None,
+        files_exist: None,
+        files_not_exist: None,
+        files_modified: None,
+    };
+    let decode_info = EnvValueDecode {
+        source: "key1".to_string(),
+        default_value: None,
+        mapping,
+        condition: Some(condition),
+    };
+    set_env_for_decode_info("ENV_DECODE_CONDITION_TEST", &decode_info);
+    assert!(envmnt::is_equal("ENV_DECODE_CONDITION_TEST", "original"));
+    envmnt::remove("ENV_DECODE_CONDITION_TEST");
+}

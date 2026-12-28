@@ -1038,7 +1038,7 @@ category = "CI"
 private = true
 env.CARGO_MAKE_BINARY_RELEASE_ENV_ARM_LINUX = { source = "${CARGO_MAKE_RELEASE_FLOW_TARGET}", default_value = "false", mapping = { "arm-unknown-linux-gnueabihf" = "true" } }
 env.CARGO_MAKE_BINARY_RELEASE_ENV_USE_CROSS = "${CARGO_MAKE_BINARY_RELEASE_ENV_ARM_LINUX}"
-env.CARGO_MAKE_BINARY_RELEASE_ENV_INSTALL_MUSL = true
+env.CARGO_MAKE_BINARY_RELEASE_ENV_INSTALL_MUSL = { source = "${CARGO_MAKE_RELEASE_FLOW_TARGET}", default_value = "false", mapping = { "x86_64-unknown-linux-musl" = "true", "aarch64-unknown-linux-musl" = "true" } }
 
 [tasks.install-zip]
 description = "Installs zip executable"

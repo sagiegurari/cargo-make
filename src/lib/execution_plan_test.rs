@@ -1222,6 +1222,8 @@ fn create_platform_disabled() {
     let mut task = Task::new();
     task.linux = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1251,6 +1253,8 @@ fn create_platform_disabled() {
     });
     task.windows = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1280,6 +1284,8 @@ fn create_platform_disabled() {
     });
     task.mac = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1309,6 +1315,8 @@ fn create_platform_disabled() {
     });
     task.freebsd = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1553,6 +1561,8 @@ fn get_normalized_task_multi_extend() {
 
     let platform_task = PlatformOverrideTask {
         clear: None,
+        description: None,
+        category: None,
         disabled: None,
         private: None,
         deprecated: None,
@@ -1672,4 +1682,91 @@ fn respect_skip_init_end_tasks() {
     .unwrap();
     assert_eq!(execution_plan.steps.len(), 1);
     assert_eq!(execution_plan.steps[0].name, "test");
+}
+
+#[test]
+fn quote_duckscript_arg_test() {
+    assert_eq!(super::quote_duckscript_arg("simple"), "simple");
+    assert_eq!(super::quote_duckscript_arg("f1 f2"), "\"f1 f2\"");
+    assert_eq!(super::quote_duckscript_arg(""), "\"\"");
+    assert_eq!(super::quote_duckscript_arg("a\"b"), "\"a\\\"b\"");
+    assert_eq!(super::quote_duckscript_arg("a\\b"), "\"a\\\\b\"");
+    assert_eq!(super::quote_duckscript_arg("${HOME}"), "\"\\${HOME}\"");
+    assert_eq!(super::quote_duckscript_arg("a#b"), "\"a#b\"");
+    assert_eq!(super::quote_duckscript_arg("a\tb"), "\"a\\tb\"");
+}
+
+fn make_config(tasks: Vec<(&str, Task)>) -> Config {
+    let mut config = Config {
+        config: ConfigSection::new(),
+        env_files: vec![],
+        env: IndexMap::new(),
+        env_scripts: vec![],
+        tasks: IndexMap::new(),
+        plugins: None,
+    };
+    for (name, task) in tasks {
+        config.tasks.insert(name.to_string(), task);
+    }
+    config
+}
+
+#[test]
+fn get_normalized_task_self_extend_cycle() {
+    // #965
+    let mut task = Task::new();
+    task.extend = Some("test".to_string());
+    let config = make_config(vec![("test", task)]);
+    assert!(get_normalized_task(&config, "test", true).is_err());
+}
+
+#[test]
+fn get_normalized_task_extend_cycle_chain() {
+    let mut task1 = Task::new();
+    task1.extend = Some("task2".to_string());
+    let mut task2 = Task::new();
+    task2.extend = Some("task1".to_string());
+    let config = make_config(vec![("task1", task1), ("task2", task2)]);
+    assert!(get_normalized_task(&config, "task1", true).is_err());
+}
+
+#[test]
+fn get_normalized_task_clear_keeps_extend_inherited() {
+    // #1326
+    let mut base = Task::new();
+    base.command = Some("echo".to_string());
+    base.args = Some(vec!["hello".to_string()]);
+    let mut child = Task::new();
+    child.extend = Some("base".to_string());
+    child.clear = Some(true);
+    let config = make_config(vec![("base", base), ("child", child)]);
+    let task = get_normalized_task(&config, "child", true).unwrap();
+    assert_eq!(task.command, Some("echo".to_string()));
+    assert_eq!(task.args, Some(vec!["hello".to_string()]));
+}
+
+#[test]
+fn is_workspace_flow_child_workspace_false_via_run_task() {
+    // #1330
+    let mut crate_info = CrateInfo::new();
+    crate_info.workspace = Some(Workspace {
+        members: Some(vec![]),
+        exclude: None,
+        dependencies: None,
+        package: None,
+    });
+    let mut parent = Task::new();
+    parent.workspace = Some(true);
+    parent.run_task = Some(crate::types::RunTaskInfo::Name("child".to_string()));
+    let mut child = Task::new();
+    child.workspace = Some(false);
+    child.command = Some("echo".to_string());
+    let config = make_config(vec![("parent", parent), ("child", child)]);
+    assert!(!is_workspace_flow(
+        &config,
+        "parent",
+        false,
+        &crate_info,
+        false
+    ));
 }

@@ -48,6 +48,9 @@ pub enum CargoMakeError {
     #[strum(to_string = "Recursive extend detected at file: {0:#?}")]
     RecursiveExtend(String) = 111,
 
+    #[strum(to_string = "Invalid configuration: {0}")]
+    InvalidConfig(String) = 112,
+
     #[strum(to_string = "{0}")]
     NotFound(String) = 404,
 

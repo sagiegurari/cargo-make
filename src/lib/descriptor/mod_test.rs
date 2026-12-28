@@ -559,7 +559,6 @@ fn load_external_descriptor_simple_file() {
 }
 
 #[test]
-#[ignore]
 fn load_external_descriptor_recursive_file() {
     let result = load_external_descriptor(
         ".",
@@ -1131,4 +1130,53 @@ fn load_cargo_aliases_found() {
     setup_cwd(Some("../../../../.."));
 
     assert_eq!(count, config.tasks.len());
+}
+
+#[test]
+fn load_external_descriptor_diamond_extend() {
+    // #1316 follow-up: shared base via two paths is not a cycle
+    let result = load_external_descriptor(
+        ".",
+        "./examples/diamond/a.toml",
+        true,
+        false,
+        RelativeTo::Makefile,
+        &mut HashSet::new(),
+    );
+    assert!(result.is_ok(), "diamond extend failed: {:?}", result.err());
+    let tasks = result.unwrap().tasks.unwrap();
+    assert!(tasks.contains_key("a-task"));
+    assert!(tasks.contains_key("d-task"));
+}
+
+#[test]
+fn merge_tasks_empty_override_keeps_base_env() {
+    // #1111
+    let mut base = IndexMap::<String, Task>::new();
+    let mut extended = IndexMap::<String, Task>::new();
+
+    let mut base_task = Task::new();
+    let mut base_env = IndexMap::new();
+    base_env.insert("MY_VAR".to_string(), EnvValue::Value("base".to_string()));
+    base_task.env = Some(base_env);
+    base_task.command = Some("echo".to_string());
+    base.insert("test".to_string(), base_task);
+
+    let mut override_task = Task::new();
+    let mut meta_env = IndexMap::new();
+    meta_env.insert(
+        "CARGO_MAKE_CURRENT_TASK_INITIAL_MAKEFILE".to_string(),
+        EnvValue::Value("Makefile.toml".to_string()),
+    );
+    meta_env.insert(
+        "CARGO_MAKE_CURRENT_TASK_INITIAL_MAKEFILE_DIRECTORY".to_string(),
+        EnvValue::Value(".".to_string()),
+    );
+    override_task.env = Some(meta_env);
+    extended.insert("test".to_string(), override_task);
+
+    let output = merge_tasks(&mut base, &mut extended, false);
+    let env = output.get("test").unwrap().env.clone().unwrap();
+    assert!(env.contains_key("MY_VAR"));
+    assert!(env.contains_key("CARGO_MAKE_CURRENT_TASK_INITIAL_MAKEFILE"));
 }

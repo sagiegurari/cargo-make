@@ -227,12 +227,14 @@ fn install_cargo_plugin_info_eq_same_all() {
     let first = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: Some(true),
     };
     let second = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: Some(true),
     };
@@ -245,12 +247,14 @@ fn install_cargo_plugin_info_eq_same_no_crate_name() {
     let first = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: Some(true),
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: Some(true),
     };
@@ -263,12 +267,14 @@ fn install_cargo_plugin_info_eq_same_no_install_command() {
     let first = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: Some(true),
     };
     let second = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: Some(true),
     };
@@ -281,12 +287,14 @@ fn install_cargo_plugin_info_eq_same_no_force() {
     let first = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: None,
     };
@@ -299,12 +307,14 @@ fn install_cargo_plugin_info_eq_different_crate_name_type() {
     let first = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
@@ -317,12 +327,14 @@ fn install_cargo_plugin_info_eq_different_crate_name_value() {
     let first = InstallCargoPluginInfo {
         crate_name: Some("test1".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: Some("test2".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
@@ -335,12 +347,14 @@ fn install_cargo_plugin_info_eq_different_install_command_type() {
     let first = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("test".to_string()),
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
@@ -353,12 +367,14 @@ fn install_cargo_plugin_info_eq_different_install_command_value() {
     let first = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("test1".to_string()),
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("test2".to_string()),
         force: None,
     };
@@ -371,12 +387,14 @@ fn install_cargo_plugin_info_eq_different_min_version_value() {
     let first = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("2.0.0".to_string()),
+        version: None,
         install_command: None,
         force: None,
     };
@@ -389,12 +407,14 @@ fn install_cargo_plugin_info_eq_different_force_value() {
     let first = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: Some(true),
     };
     let second = InstallCargoPluginInfo {
         crate_name: None,
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: None,
         force: Some(false),
     };
@@ -1155,6 +1175,7 @@ fn install_crate_eq_same_cargo_plugin_info() {
     let info = InstallCargoPluginInfo {
         crate_name: Some("test".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: Some(true),
     };
@@ -1220,12 +1241,14 @@ fn install_crate_eq_different_cargo_plugin_info() {
     let first = InstallCrate::CargoPluginInfo(InstallCargoPluginInfo {
         crate_name: Some("test1".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: None,
     });
     let second = InstallCrate::CargoPluginInfo(InstallCargoPluginInfo {
         crate_name: Some("test2".to_string()),
         min_version: Some("1.0.0".to_string()),
+        version: None,
         install_command: Some("install".to_string()),
         force: None,
     });
@@ -2001,6 +2024,8 @@ fn task_extend_extended_have_all_fields() {
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
             clear: Some(true),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2052,6 +2077,8 @@ fn task_extend_extended_have_all_fields() {
         }),
         windows: Some(PlatformOverrideTask {
             clear: Some(false),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2103,6 +2130,8 @@ fn task_extend_extended_have_all_fields() {
         }),
         mac: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2154,6 +2183,8 @@ fn task_extend_extended_have_all_fields() {
         }),
         freebsd: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2175,6 +2206,7 @@ fn task_extend_extended_have_all_fields() {
                 env_true: None,
                 env_false: None,
                 env: None,
+                env_not: None,
                 env_contains: None,
                 rust_version: None,
                 files_exist: None,
@@ -2362,6 +2394,8 @@ fn task_extend_clear_with_no_data() {
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
             clear: Some(true),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2413,6 +2447,8 @@ fn task_extend_clear_with_no_data() {
         }),
         windows: Some(PlatformOverrideTask {
             clear: Some(false),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2464,6 +2500,8 @@ fn task_extend_clear_with_no_data() {
         }),
         mac: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2515,6 +2553,8 @@ fn task_extend_clear_with_no_data() {
         }),
         freebsd: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2536,6 +2576,7 @@ fn task_extend_clear_with_no_data() {
                 env_true: None,
                 env_false: None,
                 env: None,
+                env_not: None,
                 env_contains: None,
                 rust_version: None,
                 files_exist: None,
@@ -2675,6 +2716,8 @@ fn task_extend_clear_with_all_data() {
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
             clear: Some(true),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2726,6 +2769,8 @@ fn task_extend_clear_with_all_data() {
         }),
         windows: Some(PlatformOverrideTask {
             clear: Some(false),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2777,6 +2822,8 @@ fn task_extend_clear_with_all_data() {
         }),
         mac: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2828,6 +2875,8 @@ fn task_extend_clear_with_all_data() {
         }),
         freebsd: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("my crate2".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
             command: Some("test2".to_string()),
@@ -2849,6 +2898,7 @@ fn task_extend_clear_with_all_data() {
                 env_true: None,
                 env_false: None,
                 env: None,
+                env_not: None,
                 env_contains: None,
                 rust_version: None,
                 files_exist: None,
@@ -3155,6 +3205,8 @@ fn task_get_normalized_task_with_override_no_clear() {
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
             clear: None,
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("linux_crate".to_string())),
             install_crate_args: Some(vec!["c1".to_string(), "c2".to_string(), "c3".to_string()]),
             command: Some("linux_command".to_string()),
@@ -3384,6 +3436,8 @@ fn task_get_normalized_task_with_override_clear_false() {
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
             clear: Some(false),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("linux_crate".to_string())),
             command: Some("linux_command".to_string()),
             disabled: Some(true),
@@ -3617,6 +3671,8 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         plugin: None,
         linux: Some(PlatformOverrideTask {
             clear: Some(false),
+            description: None,
+            category: None,
             install_crate: None,
             install_crate_args: None,
             command: None,
@@ -3794,6 +3850,8 @@ fn task_get_normalized_task_with_override_clear_true() {
         plugin: Some("plugin".to_string()),
         linux: Some(PlatformOverrideTask {
             clear: Some(true),
+            description: None,
+            category: None,
             install_crate: Some(InstallCrate::Value("linux_crate".to_string())),
             install_crate_args: None,
             command: None,
@@ -5021,4 +5079,31 @@ fn get_condition_type_group_or() {
     let condition_type = task_condition.get_condition_type();
 
     assert_eq!(condition_type, ConditionType::GroupOr);
+}
+
+#[test]
+fn platform_override_description_category() {
+    // #1266
+    let text = r#"
+description = "base description"
+category = "base category"
+command = "echo"
+
+[linux]
+description = "linux description"
+category = "linux category"
+"#;
+    let mut task: Task = toml::from_str(text).unwrap();
+    // normalized task uses current platform override; on linux it must
+    // pick up override description/category, elsewhere base values remain
+    let normalized = task.get_normalized_task();
+    if cfg!(target_os = "linux") {
+        assert_eq!(
+            normalized.description,
+            Some("linux description".to_string())
+        );
+        assert_eq!(normalized.category, Some("linux category".to_string()));
+    } else {
+        assert_eq!(normalized.description, Some("base description".to_string()));
+    }
 }
