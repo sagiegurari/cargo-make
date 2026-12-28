@@ -110,6 +110,17 @@ pub(crate) fn install(
                 }?;
             }
             InstallCrate::CargoPluginInfo(ref install_info) => {
+                // #1321: version is not supported here, don't silently ignore it
+                if let Some(ref version) = install_info.version {
+                    error!(
+                        "install_crate version {} is not supported, use min_version instead.",
+                        version
+                    );
+                    return Err(CargoMakeError::InvalidConfig(format!(
+                        "install_crate version {} is not supported, use min_version instead",
+                        version
+                    )));
+                }
                 let (cargo_command, crate_name) =
                     match get_cargo_plugin_info_from_command(task_config) {
                         Some(cargo_plugin_info) => cargo_plugin_info,

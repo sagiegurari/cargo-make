@@ -12,7 +12,7 @@ use crate::error::CargoMakeError;
 
 pub(crate) fn execute(
     script: &[String],
-    cli_arguments: &Vec<String>,
+    cli_arguments: &[String],
     validate: bool,
 ) -> Result<bool, CargoMakeError> {
     let exit_code = if cfg!(windows) {
