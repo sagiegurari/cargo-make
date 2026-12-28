@@ -966,6 +966,7 @@ fn run_task_failed_condition_script_doesnt_change_env() {
 #[test]
 #[ignore]
 fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
+    envmnt::set("CARGO_MAKE_COMMAND_FORCE_OUTPUT", "true");
     // Create temporary directory to store outputs of condition script and script
     let output_dir = tempdir().unwrap();
     // rust-script --base-path must be an existing path on windows
