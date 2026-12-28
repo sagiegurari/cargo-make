@@ -636,7 +636,7 @@ fn validate_script(
                 script_runner,
                 script_runner_args,
                 None,
-                true,
+                false,
                 &vec![],
             )
         }
