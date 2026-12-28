@@ -57,9 +57,9 @@ fn execute_default_valid() {
         envmnt::remove("CARGO_MAKE_RUST_SCRIPT_PROVIDER");
 
         let valid = execute(
-            &vec!["fn main() {println!(\"test\");}".to_string()],
+            &["fn main() {println!(\"test\");}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -75,9 +75,9 @@ fn execute_default_not_compile() {
         envmnt::remove("CARGO_MAKE_RUST_SCRIPT_PROVIDER");
 
         execute(
-            &vec!["fn main() {donotcompile();}".to_string()],
+            &["fn main() {donotcompile();}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -94,9 +94,9 @@ fn execute_default_runtime_panic() {
         envmnt::remove("CARGO_MAKE_RUST_SCRIPT_PROVIDER");
 
         execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -112,9 +112,9 @@ fn execute_default_runtime_panic_no_validate() {
         envmnt::remove("CARGO_MAKE_RUST_SCRIPT_PROVIDER");
 
         let valid = execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             false,
         )
         .unwrap();
@@ -131,9 +131,9 @@ fn execute_rust_script_valid() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "rust-script");
 
         let valid = execute(
-            &vec!["fn main() {println!(\"test\");}".to_string()],
+            &["fn main() {println!(\"test\");}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -151,9 +151,9 @@ fn execute_rust_script_not_compile() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "rust-script");
 
         execute(
-            &vec!["fn main() {donotcompile();}".to_string()],
+            &["fn main() {donotcompile();}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -170,9 +170,9 @@ fn execute_rust_script_runtime_panic() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "rust-script");
 
         execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -188,9 +188,9 @@ fn execute_rust_script_runtime_panic_no_validate() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "rust-script");
 
         let valid = execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             false,
         )
         .unwrap();
@@ -208,9 +208,9 @@ fn execute_cargo_play_not_compile() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "cargo-play");
 
         execute(
-            &vec!["fn main() {donotcompile();}".to_string()],
+            &["fn main() {donotcompile();}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -227,9 +227,9 @@ fn execute_cargo_play_runtime_panic() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "cargo-play");
 
         execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             true,
         )
         .unwrap();
@@ -245,9 +245,9 @@ fn execute_cargo_play_runtime_panic_no_validate() {
         envmnt::set("CARGO_MAKE_RUST_SCRIPT_PROVIDER", "cargo-play");
 
         let valid = execute(
-            &vec!["fn main() {panic!(\"error\");}".to_string()],
+            &["fn main() {panic!(\"error\");}".to_string()],
             None,
-            &vec![],
+            &[],
             false,
         )
         .unwrap();

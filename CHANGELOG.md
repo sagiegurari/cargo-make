@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### v0.37.25 (2026-12-28)
+
+* Maintenance - Upgrade dependencies
+
 ### v0.37.24 (2025-01-18)
 
 * Enhancement: New env_not condition #1187 thanks (@ayodejiige)

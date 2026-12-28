@@ -66,7 +66,7 @@ category = "Git"
 ignore_errors = true
 condition = { platforms = ["linux", "mac"] }
 script = '''
-git branch --merged | egrep -v "(^\*|master|dev)" | xargs git branch -d
+git branch --merged | egrep -v "(^\*|master|dev)" | xargs -r git branch -d
 '''
 
 [tasks.git-diff-files]

@@ -2,35 +2,35 @@ use super::*;
 
 #[test]
 fn get_shebang_empty_vec() {
-    let output = get_shebang(&vec![]);
+    let output = get_shebang(&[]);
 
     assert!(output.runner.is_none());
 }
 
 #[test]
 fn get_shebang_not_shebang_line() {
-    let output = get_shebang(&vec!["test".to_string()]);
+    let output = get_shebang(&["test".to_string()]);
 
     assert!(output.runner.is_none());
 }
 
 #[test]
 fn get_shebang_empty_shebang_line() {
-    let output = get_shebang(&vec!["#!".to_string()]);
+    let output = get_shebang(&["#!".to_string()]);
 
     assert!(output.runner.is_none());
 }
 
 #[test]
 fn get_shebang_space_shebang_line() {
-    let output = get_shebang(&vec!["#!   ".to_string()]);
+    let output = get_shebang(&["#!   ".to_string()]);
 
     assert!(output.runner.is_none());
 }
 
 #[test]
 fn get_shebang_single_command() {
-    let output = get_shebang(&vec!["#! test  ".to_string()]);
+    let output = get_shebang(&["#! test  ".to_string()]);
 
     assert!(output.runner.is_some());
     assert_eq!(output.runner.unwrap(), "test");
@@ -39,7 +39,7 @@ fn get_shebang_single_command() {
 
 #[test]
 fn get_shebang_command_and_args() {
-    let output = get_shebang(&vec!["#! test 1  2   3 ".to_string()]);
+    let output = get_shebang(&["#! test 1  2   3 ".to_string()]);
 
     assert!(output.runner.is_some());
     assert_eq!(output.runner.unwrap(), "test");
@@ -54,14 +54,14 @@ fn get_shebang_command_and_args() {
 
 #[test]
 fn get_shebang_second_line() {
-    let output = get_shebang(&vec!["test".to_string(), "#! test 1  2   3 ".to_string()]);
+    let output = get_shebang(&["test".to_string(), "#! test 1  2   3 ".to_string()]);
 
     assert!(output.runner.is_none());
 }
 
 #[test]
 fn get_shebang_command_and_args_multi_line() {
-    let output = get_shebang(&vec!["#! test 1  2   3 ".to_string(), "test".to_string()]);
+    let output = get_shebang(&["#! test 1  2   3 ".to_string(), "test".to_string()]);
 
     assert!(output.runner.is_some());
     assert_eq!(output.runner.unwrap(), "test");
@@ -76,7 +76,7 @@ fn get_shebang_command_and_args_multi_line() {
 
 #[test]
 fn get_shebang_single_command_with_spaces_before_shebang() {
-    let output = get_shebang(&vec!["     #! test  ".to_string()]);
+    let output = get_shebang(&["     #! test  ".to_string()]);
 
     assert!(output.runner.is_some());
     assert_eq!(output.runner.unwrap(), "test");
@@ -87,9 +87,9 @@ fn get_shebang_single_command_with_spaces_before_shebang() {
 #[cfg(target_os = "linux")]
 fn execute_sh() {
     let valid = execute(
-        &vec!["#! sh".to_string(), "exit $1".to_string()],
+        &["#! sh".to_string(), "exit $1".to_string()],
         &None,
-        &vec!["0".to_string()],
+        &["0".to_string()],
         true,
     )
     .unwrap();
@@ -101,9 +101,9 @@ fn execute_sh() {
 #[cfg(target_os = "linux")]
 fn execute_sh_error() {
     execute(
-        &vec!["#! sh".to_string(), "exit $1".to_string()],
+        &["#! sh".to_string(), "exit $1".to_string()],
         &None,
-        &vec!["1".to_string()],
+        &["1".to_string()],
         true,
     )
     .unwrap();

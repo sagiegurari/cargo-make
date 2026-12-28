@@ -42,7 +42,7 @@ fn load_crates_toml_valid() {
     let cwd = envmnt::get_or_panic("CARGO_MAKE_WORKING_DIRECTORY");
     let file_path = Path::new(&cwd).join("src/lib/test/test_files");
     let directory = file_path.to_str().unwrap();
-    let info_option = load_crates_toml(&directory);
+    let info_option = load_crates_toml(directory);
 
     assert!(info_option.is_some());
     let info = info_option.unwrap();
@@ -240,9 +240,9 @@ fn is_min_version_valid_same_version() {
     let version = get_crate_version("cargo-make", None).unwrap();
     let mut version_string = String::new();
     version_string.push_str(&version.major.to_string());
-    version_string.push_str(".");
+    version_string.push('.');
     version_string.push_str(&version.minor.to_string());
-    version_string.push_str(".");
+    version_string.push('.');
     version_string.push_str(&version.patch.to_string());
 
     let valid = is_min_version_valid("cargo-make", &version_string, None);
@@ -323,9 +323,9 @@ fn is_version_valid_same_version() {
     let version = get_crate_version("cargo-make", None).unwrap();
     let mut version_string = String::new();
     version_string.push_str(&version.major.to_string());
-    version_string.push_str(".");
+    version_string.push('.');
     version_string.push_str(&version.minor.to_string());
-    version_string.push_str(".");
+    version_string.push('.');
     version_string.push_str(&version.patch.to_string());
 
     let valid = is_min_version_valid("cargo-make", &version_string, None);

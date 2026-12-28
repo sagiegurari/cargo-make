@@ -16,6 +16,9 @@ use std::process::exit;
 
 #[derive(Debug, PartialEq)]
 /// The log levels
+// Variant names intentionally match the conventional uppercase log-level
+// names (verbose/info/error/off) used throughout the crate.
+#[allow(clippy::upper_case_acronyms)]
 pub(crate) enum LogLevel {
     VERBOSE,
     INFO,
@@ -86,7 +89,7 @@ fn get_formatted_name(name: &str, use_color: bool) -> ColoredString {
 }
 
 fn get_formatted_log_level(level: &Level, use_color: bool) -> ColoredString {
-    let mut level_name = get_name_for_level(&level);
+    let mut level_name = get_name_for_level(level);
     level_name = level_name.to_uppercase();
 
     if use_color {
@@ -146,17 +149,15 @@ pub(crate) fn init(options: &LoggerOptions) {
         .format(move |out, message, record| {
             let record_level = record.level();
 
-            if cfg!(test) {
-                if record_level == LevelFilter::Error {
-                    panic!("test error flow: {}", message);
-                }
+            if cfg!(test) && record_level == LevelFilter::Error {
+                panic!("test error flow: {}", message);
             }
 
             let record_level_fmt = get_formatted_log_level(&record_level, color);
 
             out.finish(format_args!(
                 "[{}]{} {} - {}",
-                &name_fmt, &recursion_level_log, &record_level_fmt, &message
+                name_fmt, recursion_level_log, record_level_fmt, message
             ));
 
             if record_level == Level::Error {

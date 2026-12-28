@@ -29,7 +29,7 @@ fn validate_exit_code_zero() {
 fn get_exit_code_error() {
     test::on_test_startup();
 
-    get_exit_code(Err(Error::new(ErrorKind::Other, "test")), false);
+    get_exit_code(Err(Error::other("test")), false);
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn run_command_for_toolchain() {
             }
         });
 
-        task.toolchain = Some(toolchain.into());
+        task.toolchain = Some(toolchain);
 
         let step = Step {
             name: "test".to_string(),
@@ -200,25 +200,25 @@ fn run_command_error_ignore_errors() {
 
 #[test]
 fn run_script_get_exit_code_valid() {
-    run_script_get_exit_code(&vec!["echo 1".to_string()], None, &vec![], true).unwrap();
+    run_script_get_exit_code(&["echo 1".to_string()], None, &vec![], true).unwrap();
 }
 
 #[test]
 #[should_panic]
 fn run_script_get_exit_code_error() {
-    run_script_get_exit_code(&vec!["exit 1".to_string()], None, &vec![], true).unwrap();
+    run_script_get_exit_code(&["exit 1".to_string()], None, &vec![], true).unwrap();
 }
 
 #[test]
 fn run_script_get_exit_code_error_force() {
-    run_script_get_exit_code(&vec!["exit 1".to_string()], None, &vec![], false).unwrap();
+    run_script_get_exit_code(&["exit 1".to_string()], None, &vec![], false).unwrap();
 }
 
 #[test]
 #[cfg(target_os = "linux")]
 fn run_script_get_exit_code_custom_runner() {
     run_script_get_exit_code(
-        &vec!["echo test".to_string()],
+        &["echo test".to_string()],
         Some("bash".to_string()),
         &vec![],
         true,
@@ -229,24 +229,12 @@ fn run_script_get_exit_code_custom_runner() {
 #[test]
 #[cfg(target_os = "linux")]
 fn run_script_get_exit_code_cli_args_valid() {
-    run_script_get_exit_code(
-        &vec!["exit $1".to_string()],
-        None,
-        &vec!["0".to_string()],
-        true,
-    )
-    .unwrap();
+    run_script_get_exit_code(&["exit $1".to_string()], None, &vec!["0".to_string()], true).unwrap();
 }
 
 #[test]
 #[should_panic]
 #[cfg(target_os = "linux")]
 fn run_script_get_exit_code_cli_args_error() {
-    run_script_get_exit_code(
-        &vec!["exit $1".to_string()],
-        None,
-        &vec!["1".to_string()],
-        true,
-    )
-    .unwrap();
+    run_script_get_exit_code(&["exit $1".to_string()], None, &vec!["1".to_string()], true).unwrap();
 }

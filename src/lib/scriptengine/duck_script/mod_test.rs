@@ -5,8 +5,8 @@ use crate::types::{ScriptValue, Task};
 #[test]
 fn execute_duckscript() {
     let valid = execute(
-        &vec!["echo test".to_string()],
-        &vec![],
+        &["echo test".to_string()],
+        &[],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -18,8 +18,8 @@ fn execute_duckscript() {
 #[test]
 fn execute_duckscript_error_no_validate() {
     let valid = execute(
-        &vec!["badcommand".to_string()],
-        &vec![],
+        &["badcommand".to_string()],
+        &[],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         false,
@@ -32,8 +32,8 @@ fn execute_duckscript_error_no_validate() {
 #[should_panic]
 fn execute_duckscript_error_with_validate() {
     execute(
-        &vec!["badcommand".to_string()],
-        &vec![],
+        &["badcommand".to_string()],
+        &[],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -44,8 +44,8 @@ fn execute_duckscript_error_with_validate() {
 #[test]
 fn execute_duckscript_cli_arguments() {
     let valid = execute(
-        &vec!["assert ${1}".to_string()],
-        &vec!["true".to_string()],
+        &["assert ${1}".to_string()],
+        &["true".to_string()],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -58,8 +58,8 @@ fn execute_duckscript_cli_arguments() {
 #[should_panic]
 fn execute_duckscript_cli_arguments2() {
     execute(
-        &vec!["assert ${1}".to_string()],
-        &vec!["false".to_string()],
+        &["assert ${1}".to_string()],
+        &["false".to_string()],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -71,8 +71,8 @@ fn execute_duckscript_cli_arguments2() {
 #[should_panic]
 fn execute_duckscript_crash() {
     execute(
-        &vec!["function test".to_string()],
-        &vec![],
+        &["function test".to_string()],
+        &[],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -84,8 +84,8 @@ fn execute_duckscript_crash() {
 #[should_panic]
 fn execute_duckscript_crash2() {
     execute(
-        &vec!["assert false".to_string()],
-        &vec![],
+        &["assert false".to_string()],
+        &[],
         Some(&test::create_empty_flow_info()),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -112,13 +112,13 @@ fn cm_run_task_valid() {
     assert!(envmnt::is_equal("CM_RUN_TASK_VALID_TEST", "0"));
 
     execute(
-        &vec![r#"
+        &[r#"
     cm_run_task increment
     cm_run_task increment
     cm_run_task increment
     "#
         .to_string()],
-        &vec![],
+        &[],
         Some(&flow_info),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,
@@ -134,13 +134,13 @@ fn cm_run_task_error() {
     let flow_info = test::create_empty_flow_info();
 
     execute(
-        &vec![r#"
+        &[r#"
     cm_run_task increment
     cm_run_task increment
     cm_run_task increment
     "#
         .to_string()],
-        &vec![],
+        &[],
         Some(&flow_info),
         Some(Rc::new(RefCell::new(FlowState::new()))),
         true,

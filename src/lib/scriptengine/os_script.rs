@@ -11,12 +11,12 @@ use crate::command;
 use crate::error::CargoMakeError;
 
 pub(crate) fn execute(
-    script_text: &Vec<String>,
+    script_text: &[String],
     runner: Option<String>,
     cli_arguments: &Vec<String>,
     validate: bool,
 ) -> Result<bool, CargoMakeError> {
     let exit_code =
-        command::run_script_get_exit_code(&script_text, runner, &cli_arguments, validate)?;
+        command::run_script_get_exit_code(script_text, runner, cli_arguments, validate)?;
     Ok(exit_code == 0)
 }
