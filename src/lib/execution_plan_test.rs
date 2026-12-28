@@ -125,6 +125,8 @@ fn get_actual_task_name_platform_alias() {
         task.windows_alias = Some("test2".to_string());
     } else if cfg!(target_os = "macos") || cfg!(target_os = "ios") {
         task.mac_alias = Some("test2".to_string());
+    } else if cfg!(target_os = "freebsd") {
+        task.freebsd_alias = Some("test2".to_string());
     } else {
         task.linux_alias = Some("test2".to_string());
     };
@@ -1220,6 +1222,8 @@ fn create_platform_disabled() {
     let mut task = Task::new();
     task.linux = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1249,6 +1253,8 @@ fn create_platform_disabled() {
     });
     task.windows = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1278,6 +1284,39 @@ fn create_platform_disabled() {
     });
     task.mac = Some(PlatformOverrideTask {
         clear: Some(true),
+        description: None,
+        category: None,
+        disabled: Some(true),
+        private: Some(false),
+        deprecated: None,
+        extend: None,
+        plugin: None,
+        watch: Some(TaskWatchOptions::Boolean(false)),
+        condition: None,
+        condition_script: None,
+        condition_script_runner_args: None,
+        install_crate: None,
+        install_crate_args: None,
+        command: None,
+        ignore_errors: None,
+        force: None,
+        env_files: None,
+        env: None,
+        cwd: None,
+        install_script: None,
+        args: None,
+        script: None,
+        script_runner: None,
+        script_runner_args: None,
+        script_extension: None,
+        run_task: None,
+        dependencies: None,
+        toolchain: None,
+    });
+    task.freebsd = Some(PlatformOverrideTask {
+        clear: Some(true),
+        description: None,
+        category: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: None,
@@ -1522,6 +1561,8 @@ fn get_normalized_task_multi_extend() {
 
     let platform_task = PlatformOverrideTask {
         clear: None,
+        description: None,
+        category: None,
         disabled: None,
         private: None,
         deprecated: None,
@@ -1557,6 +1598,7 @@ fn get_normalized_task_multi_extend() {
     task2.linux = Some(platform_task.clone());
     task2.mac = Some(platform_task.clone());
     task2.windows = Some(platform_task.clone());
+    task2.freebsd = Some(platform_task.clone());
 
     let mut task3 = Task::new();
     task3.extend = Some("2".to_string());
@@ -1640,4 +1682,91 @@ fn respect_skip_init_end_tasks() {
     .unwrap();
     assert_eq!(execution_plan.steps.len(), 1);
     assert_eq!(execution_plan.steps[0].name, "test");
+}
+
+#[test]
+fn quote_duckscript_arg_test() {
+    assert_eq!(super::quote_duckscript_arg("simple"), "simple");
+    assert_eq!(super::quote_duckscript_arg("f1 f2"), "\"f1 f2\"");
+    assert_eq!(super::quote_duckscript_arg(""), "\"\"");
+    assert_eq!(super::quote_duckscript_arg("a\"b"), "\"a\\\"b\"");
+    assert_eq!(super::quote_duckscript_arg("a\\b"), "\"a\\\\b\"");
+    assert_eq!(super::quote_duckscript_arg("${HOME}"), "\"\\${HOME}\"");
+    assert_eq!(super::quote_duckscript_arg("a#b"), "\"a#b\"");
+    assert_eq!(super::quote_duckscript_arg("a\tb"), "\"a\\tb\"");
+}
+
+fn make_config(tasks: Vec<(&str, Task)>) -> Config {
+    let mut config = Config {
+        config: ConfigSection::new(),
+        env_files: vec![],
+        env: IndexMap::new(),
+        env_scripts: vec![],
+        tasks: IndexMap::new(),
+        plugins: None,
+    };
+    for (name, task) in tasks {
+        config.tasks.insert(name.to_string(), task);
+    }
+    config
+}
+
+#[test]
+fn get_normalized_task_self_extend_cycle() {
+    // #965
+    let mut task = Task::new();
+    task.extend = Some("test".to_string());
+    let config = make_config(vec![("test", task)]);
+    assert!(get_normalized_task(&config, "test", true).is_err());
+}
+
+#[test]
+fn get_normalized_task_extend_cycle_chain() {
+    let mut task1 = Task::new();
+    task1.extend = Some("task2".to_string());
+    let mut task2 = Task::new();
+    task2.extend = Some("task1".to_string());
+    let config = make_config(vec![("task1", task1), ("task2", task2)]);
+    assert!(get_normalized_task(&config, "task1", true).is_err());
+}
+
+#[test]
+fn get_normalized_task_clear_keeps_extend_inherited() {
+    // #1326
+    let mut base = Task::new();
+    base.command = Some("echo".to_string());
+    base.args = Some(vec!["hello".to_string()]);
+    let mut child = Task::new();
+    child.extend = Some("base".to_string());
+    child.clear = Some(true);
+    let config = make_config(vec![("base", base), ("child", child)]);
+    let task = get_normalized_task(&config, "child", true).unwrap();
+    assert_eq!(task.command, Some("echo".to_string()));
+    assert_eq!(task.args, Some(vec!["hello".to_string()]));
+}
+
+#[test]
+fn is_workspace_flow_child_workspace_false_via_run_task() {
+    // #1330
+    let mut crate_info = CrateInfo::new();
+    crate_info.workspace = Some(Workspace {
+        members: Some(vec![]),
+        exclude: None,
+        dependencies: None,
+        package: None,
+    });
+    let mut parent = Task::new();
+    parent.workspace = Some(true);
+    parent.run_task = Some(crate::types::RunTaskInfo::Name("child".to_string()));
+    let mut child = Task::new();
+    child.workspace = Some(false);
+    child.command = Some("echo".to_string());
+    let config = make_config(vec![("parent", parent), ("child", child)]);
+    assert!(!is_workspace_flow(
+        &config,
+        "parent",
+        false,
+        &crate_info,
+        false
+    ));
 }

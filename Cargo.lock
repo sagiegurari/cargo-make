@@ -444,18 +444,18 @@ checksum = "aeda16ab4059c5fd2a83f2b9c9e9c981327b18aa8e3b313f7e6563799d4f093e"
 
 [[package]]
 name = "duckscript"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec57c6b705496b615eb32fb3ef2a25eb45d62736c5f1244d7f91f625baaeeb4a"
+checksum = "d2b848dc3e2983f273e2b3df567a37055b57b880bb0656ddfffde9bbd87eb5a6"
 dependencies = [
  "fsio",
 ]
 
 [[package]]
 name = "duckscriptsdk"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff8ba243a8b314dfb2d1bff671fab891c3bf979353cc0e22e6da1dd00dfc7ef0"
+checksum = "708a2b82bf4b69b5566d0804df3bd7c13f1f2a8c5ada51d84ed50c4ed2be330f"
 dependencies = [
  "attohttpc",
  "base64",

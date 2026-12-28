@@ -34,8 +34,12 @@ struct CargoConfigBuild {
 struct RustTarget(PathBuf);
 
 impl RustTarget {
-    fn name(&self) -> &str {
-        self.0.file_stem().unwrap().to_str().unwrap()
+    fn name(&self) -> String {
+        let file_name = self.0.file_name().unwrap().to_str().unwrap();
+        file_name
+            .strip_suffix(".json")
+            .map(String::from)
+            .unwrap_or_else(|| file_name.to_string())
     }
 }
 
@@ -400,6 +404,7 @@ fn search_workspace_root_via_metadata() -> Option<String> {
     debug!("Getting cargo metadata.");
 
     MetadataCommand::new()
+        .no_deps()
         .exec()
         .map(|metadata| metadata.workspace_root.to_string())
         .map_err(|err| debug!("Unable to extract cargo metadata, error: {:#?}", err))

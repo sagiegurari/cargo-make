@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 fn evaluate_env_value(key: &str, env_value: &EnvValueScript) -> String {
-    match command::run_script_get_output(&env_value.script, None, &vec![], true, Some(false)) {
+    match command::run_script_get_output(&env_value.script, None, &[], true, Some(false)) {
         Ok(output) => {
             let exit_code = output.0;
             let stdout = output.1;
@@ -635,6 +635,16 @@ fn set_workspace_cwd(directory_path: &Path, force: bool) {
     }
 }
 
+pub(crate) fn resolve_workspace_cwd_for_load_script() {
+    // setup_cwd uses the current directory as a fallback. Resolve that value
+    // before running a load script, without overriding an inherited root.
+    if let Ok(cwd) = env::var("CARGO_MAKE_WORKING_DIRECTORY") {
+        if envmnt::get_or("CARGO_MAKE_WORKSPACE_WORKING_DIRECTORY", "") == cwd {
+            search_and_set_workspace_cwd();
+        }
+    }
+}
+
 pub(crate) fn search_and_set_workspace_cwd() {
     if let Some(root_directory) = crateinfo::search_workspace_root() {
         let root_directory_path_buf = get_directory_path(Some(&root_directory));
@@ -797,11 +807,12 @@ pub(crate) fn get_project_root_for_path(directory: &Path) -> Option<String> {
             .map(|directory_string| directory_string.to_string())
     } else {
         match from_dir.parent() {
-            Some(parent_directory) => {
+            // guard against non-progressing parent (e.g. literal ".." paths, #1329)
+            Some(parent_directory) if parent_directory != from_dir.as_path() => {
                 let parent_directory_path = parent_directory.to_path_buf();
                 get_project_root_for_path(&parent_directory_path)
             }
-            None => None,
+            _ => None,
         }
     }
 }

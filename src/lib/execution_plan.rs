@@ -13,7 +13,8 @@ use crate::logger;
 use crate::profile;
 use crate::proxy_task::create_proxy_task;
 use crate::types::{
-    Config, CrateInfo, EnvValue, ExecutionPlan, ScriptValue, Step, Task, TaskIdentifier,
+    Config, CrateInfo, EnvValue, ExecutionPlan, RunTaskInfo, RunTaskName, ScriptValue, Step, Task,
+    TaskIdentifier,
 };
 use fsio::path::{get_basename, get_parent_directory};
 use glob::Pattern;
@@ -83,11 +84,34 @@ fn get_optional_normalized_task(
     name: &str,
     support_alias: bool,
 ) -> Result<Task, CargoMakeError> {
+    get_optional_normalized_task_recursive(config, name, support_alias, &mut Vec::new())
+}
+
+fn get_optional_normalized_task_recursive(
+    config: &Config,
+    name: &str,
+    support_alias: bool,
+    seen: &mut Vec<String>,
+) -> Result<Task, CargoMakeError> {
     let actual_task_name = if support_alias {
         get_actual_task_name(config, name)
     } else {
         Ok(name.to_string())
     }?;
+
+    // #965: guard against task extending itself (directly or via a chain)
+    if seen.contains(&actual_task_name) {
+        let chain = seen.join(" -> ");
+        error!(
+            "Detected cycle while resolving task extend {}: {}",
+            actual_task_name, chain
+        );
+        return Err(CargoMakeError::CircularReference(format!(
+            "{} ({})",
+            actual_task_name, chain
+        )));
+    }
+    seen.push(actual_task_name.clone());
 
     match config.tasks.get(&actual_task_name) {
         Some(task_config) => {
@@ -96,8 +120,12 @@ fn get_optional_normalized_task(
 
             normalized_task = match normalized_task.extend {
                 Some(ref extended_task_name) => {
-                    let mut extended_task =
-                        get_normalized_task(config, extended_task_name, support_alias)?;
+                    let mut extended_task = get_optional_normalized_task_recursive(
+                        config,
+                        extended_task_name,
+                        support_alias,
+                        seen,
+                    )?;
 
                     if let Some(ref env) = normalized_task.env {
                         if env.len() == 2
@@ -108,6 +136,10 @@ fn get_optional_normalized_task(
                             normalized_task.env = None;
                         }
                     }
+                    // #1326: clear only wipes the base definition of the same
+                    // task (already done during descriptor merge); it must not
+                    // wipe properties inherited via extend
+                    normalized_task.clear = None;
                     extended_task.extend(&normalized_task);
 
                     extended_task
@@ -115,12 +147,16 @@ fn get_optional_normalized_task(
                 None => normalized_task,
             };
 
+            seen.pop();
             Ok(normalized_task)
         }
-        None => Err(CargoMakeError::NotFound(format!(
-            "Task {:#?} not found",
-            name
-        ))),
+        None => {
+            seen.pop();
+            Err(CargoMakeError::NotFound(format!(
+                "Task {:#?} not found",
+                name
+            )))
+        }
     }
 }
 
@@ -195,6 +231,39 @@ fn filter_workspace_members(members: &Vec<String>) -> Vec<String> {
     filtered_members
 }
 
+/// Quote a task argument for embedding in the generated duckscript
+/// workspace script, so arguments with whitespace or special characters
+/// reach the child cargo-make process as a single argument (#1301).
+fn quote_duckscript_arg(arg: &str) -> String {
+    let needs_quotes = arg.is_empty()
+        || arg
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '"' | '\\' | '#' | '$' | '%'));
+    if !needs_quotes {
+        return arg.to_string();
+    }
+    let mut quoted = String::with_capacity(arg.len() + 2);
+    quoted.push('"');
+    let mut chars = arg.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => quoted.push_str("\\\\"),
+            '"' => quoted.push_str("\\\""),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            // prevent duckscript variable expansion of ${...} / %{...}
+            '$' | '%' if chars.peek() == Some(&'{') => {
+                quoted.push('\\');
+                quoted.push(c);
+            }
+            _ => quoted.push(c),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
 fn create_workspace_task(crate_info: &CrateInfo, task: &str) -> Task {
     let set_workspace_emulation = crate_info.workspace.is_none()
         && envmnt::is("CARGO_MAKE_WORKSPACE_EMULATION")
@@ -255,7 +324,7 @@ fn create_workspace_task(crate_info: &CrateInfo, task: &str) -> Task {
             if let Some(args) = envmnt::get_list("CARGO_MAKE_TASK_ARGS") {
                 for arg in args {
                     make_line.push(' ');
-                    make_line.push_str(&arg);
+                    make_line.push_str(&quote_duckscript_arg(&arg));
                 }
             }
 
@@ -301,14 +370,46 @@ fn is_workspace_flow(
     sub_flow: bool,
 ) -> bool {
     // determine if workspace flow is explicitly set and enabled in the requested task
-    let (task_set_workspace, task_enable_workspace) =
-        match get_optional_normalized_task(config, task, true) {
-            Ok(normalized_task) => match normalized_task.workspace {
-                Some(enable_workspace) => (true, enable_workspace),
-                None => (false, false),
-            },
-            Err(_) => (false, false),
-        };
+    let (task_set_workspace, task_enable_workspace) = {
+        // #1330: if the requested task has no explicit workspace flag but
+        // delegates via run_task, honour the delegate's explicit flag
+        let mut current_task = task.to_string();
+        let mut seen = HashSet::new();
+        let mut result = (false, false);
+        loop {
+            if !seen.insert(current_task.clone()) {
+                break;
+            }
+            match get_optional_normalized_task(config, &current_task, true) {
+                Ok(normalized_task) => {
+                    // explicit workspace=false anywhere in the delegation
+                    // chain disables fan-out; otherwise any explicit true wins
+                    match normalized_task.workspace {
+                        Some(false) => {
+                            result = (true, false);
+                            break;
+                        }
+                        Some(true) => result = (true, true),
+                        None => {}
+                    }
+                    match normalized_task.run_task {
+                        Some(RunTaskInfo::Name(ref next)) => {
+                            current_task = next.clone();
+                        }
+                        Some(RunTaskInfo::Details(ref details)) => match details.name {
+                            RunTaskName::Single(ref next) => {
+                                current_task = next.clone();
+                            }
+                            RunTaskName::Multiple(_) => break,
+                        },
+                        _ => break,
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        result
+    };
 
     // if project is not a workspace or if workspace is disabled via cli, return no workspace flow
     if disable_workspace

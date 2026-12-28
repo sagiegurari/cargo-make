@@ -102,7 +102,7 @@ fn should_print_commands_for_level(log_level: String) -> bool {
 pub(crate) fn run_script_get_output(
     script_lines: &[String],
     script_runner: Option<String>,
-    cli_arguments: &Vec<String>,
+    cli_arguments: &[String],
     capture_output: bool,
     print_commands: Option<bool>,
 ) -> Result<(i32, String, String), ScriptError> {
@@ -136,7 +136,7 @@ pub(crate) fn run_script_get_output(
 pub(crate) fn run_script_get_exit_code(
     script_lines: &[String],
     script_runner: Option<String>,
-    cli_arguments: &Vec<String>,
+    cli_arguments: &[String],
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
     let output = run_script_get_output(script_lines, script_runner, cli_arguments, false, None);
@@ -174,7 +174,7 @@ pub(crate) fn run_command_get_output(
 
     command.stdin(Stdio::inherit());
 
-    if silent {
+    if silent && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT") {
         command.stdout(Stdio::null()).stderr(Stdio::null());
     } else if ctrl_c_handling {
         if capture_output {

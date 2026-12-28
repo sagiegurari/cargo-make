@@ -1,5 +1,25 @@
 ## CHANGELOG
 
+### v0.37.26 (2026-12-28)
+
+* Maintenance - Upgrade duckscript to 0.10.2 and duckscriptsdk to 0.13.0
+* Bug Fix: Resolve workspace directory before load scripts #1328 (thanks @jaideeppyne)
+* Bug Fix: Fix dotted target names in crateinfo #1333 (thanks @Mstrodl)
+* Bug Fix: Fix crash on recursive extend #1302 (thanks @Huy-Dinh)
+* Bug Fix: Workspace task arguments with whitespace/special characters are now quoted correctly #1301 (thanks @AstralZebulon)
+* Bug Fix: relative = "workspace" stack overflow for nested workspace members #1329
+* Bug Fix: Stack overflow when a task extends itself #965
+* Bug Fix: clear = true incorrectly cleared properties inherited via extend #1326
+* Bug Fix: Overriding part of a task lost the original task env during merge #1111
+* Bug Fix: workspace = false on a child task ignored via run_task parent #1330
+* Bug Fix: Report an error if version is specified for install_crate plugin info, use min_version instead #1321
+* Bug Fix: description/category in platform override tasks were considered unknown #1266
+* Enhancement: FreeBSD platform support #1196 (thanks @stormshield-pj50)
+* Enhancement: Force command output via CARGO_MAKE_COMMAND_FORCE_OUTPUT env var #1252 (thanks @xxchan)
+* Maintenance: Corrected CI badge #1277 (thanks @Olexandr88)
+* Maintenance: Fix markdown escaping in docs #1271 (thanks @lusingander)
+* Bug Fix: zip-release setup-musl only runs for musl targets, not gnu
+
 ### v0.37.25 (2026-12-28)
 
 * Maintenance - Upgrade dependencies
