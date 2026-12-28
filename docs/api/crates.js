@@ -1,2 +1,2 @@
-window.ALL_CRATES = ["cargo_make","cli","makers"];
-//{"start":21,"fragment_lengths":[12,6,9]}
+window.ALL_CRATES = [{"c":"cargo_make"},{"c":"cli"},{"c":"makers"}];
+//{"start":21,"fragment_lengths":[18,12,15]}

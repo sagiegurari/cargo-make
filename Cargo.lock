@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-make"
-version = "0.37.24"
+version = "0.37.25"
 dependencies = [
  "cargo_metadata",
  "cfg-if",
@@ -1414,9 +1414,9 @@ dependencies = [
 
 [[package]]
 name = "run_script"
-version = "0.11.3"
+version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a7aab61e9139ae3fd89770d889215a7c7ed5072074d726170e5482ccee70a4"
+checksum = "502775fdd8cba4513ef25369bfaabbc162e13a177e5f6c60ba56f0e2bac76906"
 dependencies = [
  "fsio",
 ]
