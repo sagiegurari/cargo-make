@@ -134,13 +134,19 @@ pub(crate) fn get_install_crate_args(
 
     let skip_crate_name = should_skip_crate_name(args);
     if !skip_crate_name {
-        // add locked flags
+        // #970: --locked by default for crates.io installs so a broken
+        // transitive dependency release cannot break installation.
+        // Opt out with CARGO_MAKE_CRATE_INSTALLATION_LOCKED=false.
+        let locked_opt_out = envmnt::get_or("CARGO_MAKE_CRATE_INSTALLATION_LOCKED", "true")
+            .eq_ignore_ascii_case("false");
+        let already_locked = install_args.iter().any(|arg| arg == "--locked");
+        if !locked_opt_out && !already_locked {
+            install_args.push("--locked".to_string());
+        }
+
         if let Some(version) = version_option {
-            if envmnt::is("CARGO_MAKE_CRATE_INSTALLATION_LOCKED") {
-                install_args.push("--locked".to_string());
-                install_args.push("--version".to_string());
-                install_args.push(version.to_string());
-            }
+            install_args.push("--version".to_string());
+            install_args.push(version.to_string());
         }
 
         install_args.push(crate_name.to_string());

@@ -24,6 +24,12 @@ pub fn get_platform_name() -> String {
         "mac".to_string()
     } else if cfg!(target_os = "freebsd") {
         "freebsd".to_string()
+    } else if cfg!(target_os = "openbsd") {
+        "openbsd".to_string()
+    } else if cfg!(target_os = "netbsd") {
+        "netbsd".to_string()
+    } else if cfg!(target_os = "dragonfly") {
+        "dragonfly".to_string()
     } else {
         "linux".to_string()
     }
@@ -1127,6 +1133,12 @@ pub struct Task {
     pub mac_alias: Option<String>,
     /// acts like alias if runtime OS is FreeBSD (takes precedence over alias)
     pub freebsd_alias: Option<String>,
+    /// acts like alias if runtime OS is OpenBSD (takes precedence over alias)
+    pub openbsd_alias: Option<String>,
+    /// acts like alias if runtime OS is NetBSD (takes precedence over alias)
+    pub netbsd_alias: Option<String>,
+    /// acts like alias if runtime OS is DragonFly (takes precedence over alias)
+    pub dragonfly_alias: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
     pub install_crate: Option<InstallCrate>,
     /// additional cargo install arguments
@@ -1159,6 +1171,12 @@ pub struct Task {
     pub mac: Option<PlatformOverrideTask>,
     /// override task if runtime OS is FreeBSD (takes precedence over alias)
     pub freebsd: Option<PlatformOverrideTask>,
+    /// override task if runtime OS is OpenBSD (takes precedence over alias)
+    pub openbsd: Option<PlatformOverrideTask>,
+    /// override task if runtime OS is NetBSD (takes precedence over alias)
+    pub netbsd: Option<PlatformOverrideTask>,
+    /// override task if runtime OS is DragonFly (takes precedence over alias)
+    pub dragonfly: Option<PlatformOverrideTask>,
 }
 
 /// A toolchain, defined either as a string (following the rustup syntax)
@@ -1359,6 +1377,27 @@ impl Task {
                     self.freebsd_alias = Some(get_namespaced_task_name(
                         namespace,
                         &self.freebsd_alias.clone().unwrap(),
+                    ));
+                }
+
+                if self.openbsd_alias.is_some() {
+                    self.openbsd_alias = Some(get_namespaced_task_name(
+                        namespace,
+                        &self.openbsd_alias.clone().unwrap(),
+                    ));
+                }
+
+                if self.netbsd_alias.is_some() {
+                    self.netbsd_alias = Some(get_namespaced_task_name(
+                        namespace,
+                        &self.netbsd_alias.clone().unwrap(),
+                    ));
+                }
+
+                if self.dragonfly_alias.is_some() {
+                    self.dragonfly_alias = Some(get_namespaced_task_name(
+                        namespace,
+                        &self.dragonfly_alias.clone().unwrap(),
                     ));
                 }
 
@@ -1572,6 +1611,24 @@ impl Task {
             self.freebsd_alias = None;
         }
 
+        if task.openbsd_alias.is_some() {
+            self.openbsd_alias = task.openbsd_alias.clone();
+        } else if override_values {
+            self.openbsd_alias = None;
+        }
+
+        if task.netbsd_alias.is_some() {
+            self.netbsd_alias = task.netbsd_alias.clone();
+        } else if override_values {
+            self.netbsd_alias = None;
+        }
+
+        if task.dragonfly_alias.is_some() {
+            self.dragonfly_alias = task.dragonfly_alias.clone();
+        } else if override_values {
+            self.dragonfly_alias = None;
+        }
+
         if task.install_crate.is_some() {
             self.install_crate = task.install_crate.clone();
         } else if override_values {
@@ -1670,7 +1727,7 @@ impl Task {
             Some(value) => value,
             None => match self.force {
                 Some(value) => {
-                    legacy::show_deprecated_attriute_warning("force", "ignore_errors");
+                    legacy::show_deprecated_attribute_warning("force", "ignore_errors");
 
                     value
                 }
@@ -1688,6 +1745,12 @@ impl Task {
             self.mac.clone()
         } else if platform_name == "freebsd" {
             self.freebsd.clone()
+        } else if platform_name == "openbsd" {
+            self.openbsd.clone()
+        } else if platform_name == "netbsd" {
+            self.netbsd.clone()
+        } else if platform_name == "dragonfly" {
+            self.dragonfly.clone()
         } else {
             self.linux.clone()
         }
@@ -1731,6 +1794,9 @@ impl Task {
                     windows_alias: None,
                     mac_alias: None,
                     freebsd_alias: None,
+                    openbsd_alias: None,
+                    netbsd_alias: None,
+                    dragonfly_alias: None,
                     install_crate: override_task.install_crate.clone(),
                     install_crate_args: override_task.install_crate_args.clone(),
                     install_script: override_task.install_script.clone(),
@@ -1747,6 +1813,9 @@ impl Task {
                     windows: None,
                     mac: None,
                     freebsd: None,
+                    openbsd: None,
+                    netbsd: None,
+                    dragonfly: None,
                 }
             }
             None => self.clone(),
@@ -1767,6 +1836,21 @@ impl Task {
             }
         } else if cfg!(target_os = "freebsd") {
             match self.freebsd_alias {
+                Some(ref value) => Some(value),
+                _ => None,
+            }
+        } else if cfg!(target_os = "openbsd") {
+            match self.openbsd_alias {
+                Some(ref value) => Some(value),
+                _ => None,
+            }
+        } else if cfg!(target_os = "netbsd") {
+            match self.netbsd_alias {
+                Some(ref value) => Some(value),
+                _ => None,
+            }
+        } else if cfg!(target_os = "dragonfly") {
+            match self.dragonfly_alias {
                 Some(ref value) => Some(value),
                 _ => None,
             }
@@ -2177,6 +2261,12 @@ pub struct ConfigSection {
     pub mac_load_script: Option<ScriptValue>,
     /// acts like load_script if runtime OS is FreeBSD (takes precedence over load_script)
     pub freebsd_load_script: Option<ScriptValue>,
+    /// acts like load_script if runtime OS is OpenBSD (takes precedence over load_script)
+    pub openbsd_load_script: Option<ScriptValue>,
+    /// acts like load_script if runtime OS is NetBSD (takes precedence over load_script)
+    pub netbsd_load_script: Option<ScriptValue>,
+    /// acts like load_script if runtime OS is DragonFly (takes precedence over load_script)
+    pub dragonfly_load_script: Option<ScriptValue>,
     /// Enables unstable cargo-make features
     pub unstable_features: Option<IndexSet<UnstableFeature>>,
 }
@@ -2327,6 +2417,27 @@ impl ConfigSection {
             );
         }
 
+        if extended.openbsd_load_script.is_some() {
+            self.openbsd_load_script = extend_script_value(
+                self.openbsd_load_script.clone(),
+                extended.openbsd_load_script.clone(),
+            );
+        }
+
+        if extended.netbsd_load_script.is_some() {
+            self.netbsd_load_script = extend_script_value(
+                self.netbsd_load_script.clone(),
+                extended.netbsd_load_script.clone(),
+            );
+        }
+
+        if extended.dragonfly_load_script.is_some() {
+            self.dragonfly_load_script = extend_script_value(
+                self.dragonfly_load_script.clone(),
+                extended.dragonfly_load_script.clone(),
+            );
+        }
+
         if let Some(extended_unstable_features) = extended.unstable_features.clone() {
             if let Some(unstable_features) = &mut self.unstable_features {
                 unstable_features.extend(extended_unstable_features);
@@ -2355,6 +2466,24 @@ impl ConfigSection {
         } else if platform_name == "freebsd" {
             if self.freebsd_load_script.is_some() {
                 self.freebsd_load_script.clone()
+            } else {
+                self.load_script.clone()
+            }
+        } else if platform_name == "openbsd" {
+            if self.openbsd_load_script.is_some() {
+                self.openbsd_load_script.clone()
+            } else {
+                self.load_script.clone()
+            }
+        } else if platform_name == "netbsd" {
+            if self.netbsd_load_script.is_some() {
+                self.netbsd_load_script.clone()
+            } else {
+                self.load_script.clone()
+            }
+        } else if platform_name == "dragonfly" {
+            if self.dragonfly_load_script.is_some() {
+                self.dragonfly_load_script.clone()
             } else {
                 self.load_script.clone()
             }

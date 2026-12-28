@@ -27,8 +27,12 @@ mod completion_test;
 pub fn generate_completions(shell: &str) -> Result<(), Box<dyn std::error::Error>> {
     match shell {
         "zsh" => {
-            generate_completion_zsh(None)?; // Use the `?` operator to propagate errors
-            Ok(()) // Return Ok if no error occurred
+            generate_completion_zsh(None)?;
+            Ok(())
+        }
+        "fish" => {
+            generate_completion_fish(None)?;
+            Ok(())
         }
         _ => {
             // Return an error for unsupported shell
@@ -77,28 +81,7 @@ fn generate_completion_zsh(
         }
     }
 
-    let completion_script = r#"
-#compdef cargo make cargo-make
-
-_cargo_make() {
-    local tasks
-    local makefile="Makefile.toml"
-    
-    if [[ ! -f $makefile ]]; then
-        return 1
-    fi
-
-    tasks=($(awk -F'[\\[\\.\\]]' '/^\[tasks/ {print $3}' "$makefile"))
-
-    if [[ ${#tasks[@]} -eq 0 ]]; then
-        return 1
-    fi
-
-    _describe -t tasks 'cargo-make tasks' tasks
-}
-
-_cargo_make "$@"
-"#;
+    let completion_script = zsh_completion_script();
 
     fs::write(&completion_file, completion_script)?;
     println!("\nWrote tasks completion script to: {}", completion_file);
@@ -108,5 +91,69 @@ _cargo_make "$@"
     println!("    autoload -Uz compinit && compinit");
     println!("\nThen, restart your terminal or run 'source ~/.zshrc'.");
 
+    Ok(())
+}
+
+pub(crate) fn zsh_completion_script() -> &'static str {
+    r#"
+#compdef cargo make cargo-make makers
+
+_cargo_make() {
+    local -a tasks
+    tasks=(${(f)"$(cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null)"})
+    _describe -t tasks 'cargo-make tasks' tasks
+}
+
+_cargo_make "$@"
+"#
+}
+
+pub(crate) fn fish_completion_script() -> &'static str {
+    r#"# Fish completion for cargo-make / makers
+function __cargo_make_tasks
+    cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null
+end
+
+complete -c cargo-make -f -a '(__cargo_make_tasks)'
+complete -c makers -f -a '(__cargo_make_tasks)'
+complete -c cargo -n '__fish_seen_subcommand_from make' -f -a '(__cargo_make_tasks)'
+"#
+}
+
+fn generate_completion_fish(
+    input: Option<&mut dyn io::Read>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let home_dir = std::env::var("HOME")?;
+    let completions_dir = format!("{}/.config/fish/completions", home_dir);
+    let completion_file = format!("{}/cargo-make.fish", completions_dir);
+
+    if !Path::new(&completions_dir).exists() {
+        fs::create_dir_all(&completions_dir)?;
+    }
+
+    if Path::new(&completion_file).exists() {
+        let mut input_str = String::new();
+        let reader: Box<dyn io::Read> = match input {
+            Some(input) => Box::new(input),
+            None => Box::new(io::stdin()),
+        };
+        let mut buf_reader = io::BufReader::new(reader);
+        println!(
+            "File {} already exists. Overwrite? (y/n): ",
+            completion_file
+        );
+        buf_reader.read_line(&mut input_str)?;
+        if input_str.trim().to_lowercase() != "y" {
+            println!("Aborted overwriting the file.");
+            return Ok(());
+        }
+    }
+
+    fs::write(&completion_file, fish_completion_script())?;
+    println!("\nWrote tasks completion script to: {}", completion_file);
+    println!(
+        "Restart fish or run 'source {}' to enable it.",
+        completion_file
+    );
     Ok(())
 }

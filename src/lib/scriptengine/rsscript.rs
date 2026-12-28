@@ -42,13 +42,13 @@ fn install_crate(provider: &ScriptRunner) -> Result<(), CargoMakeError> {
                 test_arg: TestArg {
                     inner: vec!["--version".to_string()],
                 },
-                min_version: None,
+                min_version: Some("0.35.0".to_string()),
                 version: None,
                 install_command: None,
                 force: None,
             };
 
-            crate_installer::install(&None, &info, &None, false)?;
+            crate_installer::install(&None, &info, &None, true)?;
         }
         ScriptRunner::CargoScript => cargo_plugin_installer::install_crate(
             &None,
@@ -124,8 +124,7 @@ pub(crate) fn execute(
     let file = create_rust_file(rust_script)?;
 
     let valid = run_file(&file, runner_arguments, cli_arguments, &provider)?;
-
-    if validate && !valid {
+        if validate && !valid {
         error!("Unable to execute rust code.");
     }
 

@@ -180,6 +180,7 @@ dependencies = [
  "strip-ansi-escapes",
  "strum",
  "strum_macros",
+ "tempfile",
  "toml",
 ]
 

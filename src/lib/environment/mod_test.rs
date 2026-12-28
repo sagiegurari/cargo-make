@@ -2032,3 +2032,16 @@ fn set_env_for_decode_info_condition_env_not_set() {
     assert!(envmnt::is_equal("ENV_DECODE_CONDITION_TEST", "original"));
     envmnt::remove("ENV_DECODE_CONDITION_TEST");
 }
+
+#[test]
+fn format_utc_date_time_known() {
+    assert_eq!(
+        format_utc_date_time(0),
+        ("1970-01-01".to_string(), "00:00:00".to_string())
+    );
+    // 2026-12-28T12:34:56Z
+    assert_eq!(
+        format_utc_date_time(1798461296),
+        ("2026-12-28".to_string(), "12:34:56".to_string())
+    );
+}

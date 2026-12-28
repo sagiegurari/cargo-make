@@ -12,7 +12,7 @@ mod mod_test;
 
 mod cargo_alias;
 pub(crate) mod descriptor_deserializer;
-mod env;
+pub(crate) mod env;
 mod makefiles;
 
 use crate::descriptor::env::{merge_env, merge_env_files, merge_env_scripts};

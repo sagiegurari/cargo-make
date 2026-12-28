@@ -111,3 +111,18 @@ fn test_generate_completion_zsh_overwrite_prompt() {
     let result = generate_completion_zsh(Some(&mut reader));
     assert!(result.is_ok(), "Should handle overwrite prompt gracefully");
 }
+
+#[test]
+fn test_fish_completion_script() {
+    let script = crate::completion::fish_completion_script();
+    assert!(script.contains("complete -c cargo-make"));
+    assert!(script.contains("complete -c makers"));
+    assert!(script.contains("--list-all-steps"));
+}
+
+#[test]
+fn test_zsh_completion_script_keeps_cargo_make() {
+    // #1276 regression guard: cargo make invocation must stay
+    let script = crate::completion::zsh_completion_script();
+    assert!(script.contains("#compdef cargo make cargo-make"));
+}

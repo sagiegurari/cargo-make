@@ -9,6 +9,14 @@ env:
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
 
 jobs:
+  typos:
+    name: Typos
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Check typos
+      uses: crate-ci/typos@v1
   ci:
     name: CI
     runs-on: ${{ matrix.os }}

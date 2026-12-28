@@ -1,8 +1,11 @@
-use crate::descriptor::env::merge_env;
+use crate::descriptor::env::{merge_env, reorder_env};
 use crate::descriptor::load;
 use crate::environment;
-use crate::types::{EnvValue, EnvValueConditioned, EnvValuePathGlob, EnvValueScript};
+use crate::types::{
+    EnvValue, EnvValueConditioned, EnvValueDecode, EnvValuePathGlob, EnvValueScript,
+};
 use indexmap::IndexMap;
+use std::collections::HashMap;
 
 #[test]
 fn merge_env_both_empty() {
@@ -439,4 +442,27 @@ fn load_env_reorder_extend() {
     ));
 
     envmnt::remove_all(&vec!["ENV1", "ENV2", "ENV3", "ENV4", "ENV5", "ENV6"]);
+}
+
+#[test]
+fn reorder_env_decode_and_profile() {
+    // #1222/#985: complex (decode mapping) and profile values reorder
+    let mut map = IndexMap::new();
+    map.insert(
+        "env2".to_owned(),
+        EnvValue::Decode(EnvValueDecode {
+            source: "x".to_owned(),
+            default_value: None,
+            mapping: HashMap::from([("x".to_owned(), "${env1}".to_owned())]),
+            condition: None,
+        }),
+    );
+    let mut profile = IndexMap::new();
+    profile.insert("env3".to_owned(), EnvValue::Value("${env2}".to_owned()));
+    map.insert("development".to_owned(), EnvValue::Profile(profile));
+    map.insert("env1".to_owned(), EnvValue::Value("4".to_owned()));
+
+    let output = reorder_env(&map);
+    let keys: Vec<&str> = output.keys().map(String::as_str).collect();
+    assert_eq!(keys, vec!["env1", "env2", "development"]);
 }

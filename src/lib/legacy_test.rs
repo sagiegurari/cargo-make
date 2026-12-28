@@ -88,6 +88,6 @@ fn migrate_from_directory_delete_legacy_directory() {
 }
 
 #[test]
-fn show_deprecated_attriute_warning_valid() {
-    show_deprecated_attriute_warning("old", "new");
+fn show_deprecated_attribute_warning_valid() {
+    show_deprecated_attribute_warning("old", "new");
 }

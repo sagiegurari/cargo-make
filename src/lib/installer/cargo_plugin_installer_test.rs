@@ -43,38 +43,42 @@ fn is_crate_installed_with_toolchain_false() {
 fn get_install_crate_args_no_args() {
     let all_args = get_install_crate_args("test123", false, &None, &None, &None);
 
-    assert_eq!(all_args.len(), 2);
+    assert_eq!(all_args.len(), 3);
     assert_eq!(all_args[0], "install");
-    assert_eq!(all_args[1], "test123");
+    assert_eq!(all_args[1], "--locked");
+    assert_eq!(all_args[2], "test123");
 }
 
 #[test]
 fn get_install_crate_args_no_args_force() {
     let all_args = get_install_crate_args("test123", true, &None, &None, &None);
 
-    assert_eq!(all_args.len(), 3);
+    assert_eq!(all_args.len(), 4);
     assert_eq!(all_args[0], "install");
     assert_eq!(all_args[1], "--force");
-    assert_eq!(all_args[2], "test123");
+    assert_eq!(all_args[2], "--locked");
+    assert_eq!(all_args[3], "test123");
 }
 
 #[test]
 fn get_install_crate_args_empty_args() {
     let all_args = get_install_crate_args("test123", false, &Some(vec![]), &None, &None);
 
-    assert_eq!(all_args.len(), 2);
+    assert_eq!(all_args.len(), 3);
     assert_eq!(all_args[0], "install");
-    assert_eq!(all_args[1], "test123");
+    assert_eq!(all_args[1], "--locked");
+    assert_eq!(all_args[2], "test123");
 }
 
 #[test]
 fn get_install_crate_args_empty_args_force() {
     let all_args = get_install_crate_args("test123", true, &Some(vec![]), &None, &None);
 
-    assert_eq!(all_args.len(), 3);
+    assert_eq!(all_args.len(), 4);
     assert_eq!(all_args[0], "install");
     assert_eq!(all_args[1], "--force");
-    assert_eq!(all_args[2], "test123");
+    assert_eq!(all_args[2], "--locked");
+    assert_eq!(all_args[3], "test123");
 }
 
 #[test]
@@ -87,11 +91,12 @@ fn get_install_crate_args_with_args() {
         &None,
     );
 
-    assert_eq!(all_args.len(), 4);
+    assert_eq!(all_args.len(), 5);
     assert_eq!(all_args[0], "install");
     assert_eq!(all_args[1], "arg1");
     assert_eq!(all_args[2], "arg2");
-    assert_eq!(all_args[3], "test123");
+    assert_eq!(all_args[3], "--locked");
+    assert_eq!(all_args[4], "test123");
 }
 
 #[test]
@@ -104,12 +109,13 @@ fn get_install_crate_args_with_args_force() {
         &None,
     );
 
-    assert_eq!(all_args.len(), 5);
+    assert_eq!(all_args.len(), 6);
     assert_eq!(all_args[0], "install");
     assert_eq!(all_args[1], "--force");
     assert_eq!(all_args[2], "arg1");
     assert_eq!(all_args[3], "arg2");
-    assert_eq!(all_args[4], "test123");
+    assert_eq!(all_args[4], "--locked");
+    assert_eq!(all_args[5], "test123");
 }
 
 #[test]
@@ -164,11 +170,12 @@ fn get_install_crate_args_no_version_locked() {
     );
     envmnt::remove("CARGO_MAKE_CRATE_INSTALLATION_LOCKED");
 
-    assert_eq!(all_args.len(), 4);
+    assert_eq!(all_args.len(), 5);
     assert_eq!(all_args[0], "install");
     assert_eq!(all_args[1], "arg1");
     assert_eq!(all_args[2], "arg2");
-    assert_eq!(all_args[3], "test123");
+    assert_eq!(all_args[3], "--locked");
+    assert_eq!(all_args[4], "test123");
 }
 
 #[test]
@@ -200,9 +207,10 @@ fn get_install_crate_args_with_install_command() {
         &Some("myinstall".to_string()),
     );
 
-    assert_eq!(all_args.len(), 2);
+    assert_eq!(all_args.len(), 3);
     assert_eq!(all_args[0], "myinstall");
-    assert_eq!(all_args[1], "test123");
+    assert_eq!(all_args[1], "--locked");
+    assert_eq!(all_args[2], "test123");
 }
 
 #[test]
@@ -312,4 +320,13 @@ fn install_crate_already_installed_min_version_smaller() {
         &None,
     )
     .unwrap();
+}
+
+#[test]
+#[ignore]
+fn get_install_crate_args_locked_opt_out() {
+    envmnt::set_bool("CARGO_MAKE_CRATE_INSTALLATION_LOCKED", false);
+    let all_args = get_install_crate_args("test123", false, &None, &None, &None);
+    envmnt::remove("CARGO_MAKE_CRATE_INSTALLATION_LOCKED");
+    assert_eq!(all_args, vec!["install".to_string(), "test123".to_string()]);
 }
