@@ -47,6 +47,7 @@ fn create_persisted_script_file_with_options(
     let mut hasher = Sha256::new();
     hasher.update(string_bytes);
     let mut file_name = hex::encode(hasher.finalize());
+    file_name.truncate(32); // keep paths short for windows MAX_PATH / linker
 
     let default_target_directory = envmnt::get_or("CARGO_MAKE_CRATE_TARGET_DIRECTORY", "target");
     let directory = envmnt::get_or(
