@@ -42,7 +42,7 @@ fn install_crate(provider: &ScriptRunner) -> Result<(), CargoMakeError> {
                 test_arg: TestArg {
                     inner: vec!["--version".to_string()],
                 },
-                min_version: None,
+                min_version: Some("0.35.0".to_string()),
                 version: None,
                 install_command: None,
                 force: None,
