@@ -121,7 +121,7 @@ fn makefile_ci_coverage_flow_test() {
 #[test]
 fn makefile_codecov_test() {
     makefile_task_script_engine_test("codecov", EngineType::OS);
-    let enabled = if test::is_windows() { false } else { true };
+    let enabled = !test::is_windows();
 
     makefile_task_condition_test("codecov", enabled, false, false);
 }

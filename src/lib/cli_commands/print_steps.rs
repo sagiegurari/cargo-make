@@ -25,14 +25,8 @@ enum PrintFormat {
 impl PartialEq for PrintFormat {
     fn eq(&self, other: &PrintFormat) -> bool {
         match self {
-            PrintFormat::Default => match other {
-                PrintFormat::Default => true,
-                _ => false,
-            },
-            PrintFormat::ShortDescription => match other {
-                PrintFormat::ShortDescription => true,
-                _ => false,
-            },
+            PrintFormat::Default => matches!(other, PrintFormat::Default),
+            PrintFormat::ShortDescription => matches!(other, PrintFormat::ShortDescription),
         }
     }
 }
@@ -49,8 +43,7 @@ fn print_short_description(
     output_buffer: &mut impl io::Write,
     execution_plan: &ExecutionPlan,
 ) -> io::Result<()> {
-    let mut counter = 1;
-    for step in &execution_plan.steps {
+    for (counter, step) in (1..).zip(&execution_plan.steps) {
         let task = &step.config;
         let description = match &task.description {
             Some(value) => value,
@@ -59,10 +52,8 @@ fn print_short_description(
         writeln!(
             output_buffer,
             "{}. {} - {}",
-            counter, &step.name, &description
+            counter, step.name, description
         )?;
-
-        counter = counter + 1;
     }
     Ok(())
 }
@@ -71,10 +62,13 @@ fn print_default(
     output_buffer: &mut impl io::Write,
     execution_plan: &ExecutionPlan,
 ) -> io::Result<()> {
-    writeln!(output_buffer, "{:#?}", &execution_plan)
+    writeln!(output_buffer, "{:#?}", execution_plan)
 }
 
 /// Only prints the execution plan
+// The arguments mirror the individual CLI/execution-plan options; grouping
+// them into a struct would be a breaking change to this public signature.
+#[allow(clippy::too_many_arguments)]
 pub fn print(
     output_buffer: &mut impl io::Write,
     config: &Config,
@@ -101,12 +95,12 @@ pub fn print(
         disable_workspace,
         skip_tasks_pattern: skip_tasks_pattern_regex.as_ref(),
         skip_init_end_tasks,
-        ..ExecutionPlanBuilder::new(&config, &task)
+        ..ExecutionPlanBuilder::new(config, task)
     }
     .build()?;
-    debug!("Created execution plan: {:#?}", &execution_plan);
+    debug!("Created execution plan: {:#?}", execution_plan);
 
-    let print_format = get_format_type(&output_format);
+    let print_format = get_format_type(output_format);
 
     match print_format {
         PrintFormat::ShortDescription => print_short_description(output_buffer, &execution_plan)?,

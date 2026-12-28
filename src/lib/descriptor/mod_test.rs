@@ -374,7 +374,7 @@ fn load_with_modify() {
     assert!(task.is_none());
     task = config.tasks.get("default::empty");
     assert!(task.is_some());
-    assert!(task.clone().unwrap().private.unwrap());
+    assert!(task.unwrap().private.unwrap());
     task = config.tasks.get("default::init");
     assert!(task.is_some());
 }
@@ -1038,7 +1038,7 @@ fn check_makefile_min_version_same_min_version() {
     min_version = ""#;
     let mut buffer = toml_string.to_string();
     buffer.push_str(env!("CARGO_PKG_VERSION"));
-    buffer.push_str("\"");
+    buffer.push('"');
     toml_string = buffer.as_str();
     let result = check_makefile_min_version(toml_string);
 

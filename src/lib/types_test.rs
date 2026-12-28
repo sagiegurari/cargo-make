@@ -1341,7 +1341,7 @@ fn install_crate_info_deserialize_only_install_command() {
     let toml_str = r#"
         install_command = "test_install"
         "#;
-    let install_crate: InstallCrate = toml::from_str(&toml_str).unwrap();
+    let install_crate: InstallCrate = toml::from_str(toml_str).unwrap();
     if let InstallCrate::CargoPluginInfo(info) = install_crate {
         assert_eq!(info.install_command.unwrap(), "test_install");
     } else {
@@ -1355,7 +1355,7 @@ fn install_crate_info_deserialize_crate_and_install_command() {
         crate_name = "some_crate"
         install_command = "test_install"
         "#;
-    let install_crate: InstallCrate = toml::from_str(&toml_str).unwrap();
+    let install_crate: InstallCrate = toml::from_str(toml_str).unwrap();
     if let InstallCrate::CargoPluginInfo(info) = install_crate {
         assert_eq!(info.crate_name.unwrap(), "some_crate");
         assert_eq!(info.install_command.unwrap(), "test_install");
@@ -1546,8 +1546,6 @@ fn env_value_deserialize_decode() {
                 assert_eq!(value.source, "source value");
                 assert_eq!(value.default_value, Some("default value".to_string()));
                 assert_eq!(value.mapping.len(), 2);
-
-                ()
             }
             _ => panic!("invalid env value type"),
         };
@@ -1570,8 +1568,6 @@ fn env_value_deserialize_conditional_env_value_no_condition() {
             EnvValue::Conditional(value) => {
                 assert_eq!(value.value, "value");
                 assert!(value.condition.is_none());
-
-                ()
             }
             _ => panic!("invalid env value type"),
         };
@@ -1594,8 +1590,6 @@ fn env_value_deserialize_conditional_env_value_with_condition() {
             EnvValue::Conditional(value) => {
                 assert_eq!(value.value, "value");
                 assert!(value.condition.is_some());
-
-                ()
             }
             _ => panic!("invalid env value type"),
         };
@@ -1618,8 +1612,6 @@ fn env_value_deserialize_profile() {
         match info {
             EnvValue::Profile(value) => {
                 assert_eq!(value.len(), 2);
-
-                ()
             }
             _ => panic!("invalid env value type"),
         };
@@ -1641,8 +1633,6 @@ fn env_value_deserialize_unset() {
         match info {
             EnvValue::Unset(value) => {
                 assert!(value.unset);
-
-                ()
             }
             _ => panic!("invalid env value type"),
         };
@@ -4783,8 +4773,10 @@ fn get_condition_type_none() {
 
 #[test]
 fn get_condition_type_and() {
-    let mut task_condition = TaskCondition::default();
-    task_condition.condition_type = Some(ConditionType::And);
+    let task_condition = TaskCondition {
+        condition_type: Some(ConditionType::And),
+        ..Default::default()
+    };
     let condition_type = task_condition.get_condition_type();
 
     assert_eq!(condition_type, ConditionType::And);
@@ -4792,8 +4784,10 @@ fn get_condition_type_and() {
 
 #[test]
 fn get_condition_type_or() {
-    let mut task_condition = TaskCondition::default();
-    task_condition.condition_type = Some(ConditionType::Or);
+    let task_condition = TaskCondition {
+        condition_type: Some(ConditionType::Or),
+        ..Default::default()
+    };
     let condition_type = task_condition.get_condition_type();
 
     assert_eq!(condition_type, ConditionType::Or);
@@ -4801,8 +4795,10 @@ fn get_condition_type_or() {
 
 #[test]
 fn get_condition_type_group_or() {
-    let mut task_condition = TaskCondition::default();
-    task_condition.condition_type = Some(ConditionType::GroupOr);
+    let task_condition = TaskCondition {
+        condition_type: Some(ConditionType::GroupOr),
+        ..Default::default()
+    };
     let condition_type = task_condition.get_condition_type();
 
     assert_eq!(condition_type, ConditionType::GroupOr);

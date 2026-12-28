@@ -580,7 +580,7 @@ fn run_task_set_env_file() {
 
     let env_data = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     for (key, _) in env_data.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -601,7 +601,7 @@ fn run_task_set_env_file() {
     assert_eq!(envmnt::get_or_panic("CARGO_MAKE_ENV_FILE_TEST1"), "1");
 
     for (key, _) in env_data.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -1107,7 +1107,7 @@ fn create_watch_task_with_makefile() {
 fn create_watch_task_with_makefile_with_spaces_in_path() {
     let makefile = envmnt::get_or("CARGO_MAKE_MAKEFILE_PATH", "EMPTY");
     let test_makefile = "/path with spaces/mymakefile.toml";
-    envmnt::set("CARGO_MAKE_MAKEFILE_PATH", &test_makefile);
+    envmnt::set("CARGO_MAKE_MAKEFILE_PATH", test_makefile);
 
     let flow_info = test::create_empty_flow_info();
 
@@ -1925,7 +1925,7 @@ fn get_sub_task_info_for_routing_info_empty() {
     };
 
     let (task_name, fork, parallel, cleanup_task) =
-        get_sub_task_info_for_routing_info(&flow_info, &vec![]).unwrap();
+        get_sub_task_info_for_routing_info(&flow_info, &[]).unwrap();
 
     assert!(task_name.is_none());
     assert!(!fork);
@@ -1962,7 +1962,7 @@ fn get_sub_task_info_for_routing_info_condition_not_met() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: None,
             parallel: None,
@@ -2027,7 +2027,7 @@ fn get_sub_task_info_for_routing_info_condition_found() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: None,
             parallel: None,
@@ -2092,7 +2092,7 @@ fn get_sub_task_info_for_routing_info_condition_found_multiple_tasks() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Multiple(vec!["test1".to_string(), "test2".to_string()]),
             fork: None,
             parallel: None,
@@ -2157,7 +2157,7 @@ fn get_sub_task_info_for_routing_info_script_not_met() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: None,
             parallel: None,
@@ -2204,7 +2204,7 @@ fn get_sub_task_info_for_routing_info_script_found() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: None,
             parallel: None,
@@ -2251,7 +2251,7 @@ fn get_sub_task_info_for_routing_info_multiple_found() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![
+        &[
             RunTaskRoutingInfo {
                 name: RunTaskName::Single("test1".to_string()),
                 fork: None,
@@ -2327,7 +2327,7 @@ fn get_sub_task_info_for_routing_info_default() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![
+        &[
             RunTaskRoutingInfo {
                 name: RunTaskName::Single("test1".to_string()),
                 fork: None,
@@ -2412,7 +2412,7 @@ fn get_sub_task_info_for_routing_info_multiple() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![
+        &[
             RunTaskRoutingInfo {
                 name: RunTaskName::Single("test1".to_string()),
                 fork: None,
@@ -2506,7 +2506,7 @@ fn get_sub_task_info_for_routing_info_fork_false() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: Some(false),
             parallel: None,
@@ -2571,7 +2571,7 @@ fn get_sub_task_info_for_routing_info_fork_true() {
 
     let (task_name, fork, parallel, cleanup_task) = get_sub_task_info_for_routing_info(
         &flow_info,
-        &vec![RunTaskRoutingInfo {
+        &[RunTaskRoutingInfo {
             name: RunTaskName::Single("test".to_string()),
             fork: Some(true),
             parallel: None,

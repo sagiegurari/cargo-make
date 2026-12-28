@@ -11,7 +11,7 @@ use crate::command;
 use crate::error::CargoMakeError;
 
 pub(crate) fn execute(
-    script: &Vec<String>,
+    script: &[String],
     cli_arguments: &Vec<String>,
     validate: bool,
 ) -> Result<bool, CargoMakeError> {
@@ -22,7 +22,7 @@ pub(crate) fn execute(
         let windows_script_lines = windows_batch
             .split("\n")
             .map(|string| string.to_string())
-            .collect();
+            .collect::<Vec<String>>();
 
         command::run_script_get_exit_code(&windows_script_lines, None, cli_arguments, validate)
     } else {

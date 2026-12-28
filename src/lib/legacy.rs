@@ -12,10 +12,7 @@ use std::fs::copy;
 use std::path::PathBuf;
 
 fn get_legacy_cargo_make_home() -> Option<PathBuf> {
-    match dirs_next::home_dir() {
-        Some(directory) => Some(directory.join(".cargo-make")),
-        None => None,
-    }
+    dirs_next::home_dir().map(|directory| directory.join(".cargo-make"))
 }
 
 pub(crate) fn get_cargo_make_home() -> Option<PathBuf> {
@@ -36,19 +33,16 @@ fn migrate_from_directory(
         let exists = if target_directory.exists() {
             true
         } else {
-            match fsio::directory::create(&target_directory) {
-                Ok(_) => true,
-                _ => false,
-            }
+            fsio::directory::create(&target_directory).is_ok()
         };
 
         if exists {
             let target_file = target_directory.join(file);
-            info!("Legacy cargo-make file: {:#?} exists, target directory: {:#?} exists, copy to: {:#?}", &legacy_file, &target_directory, &target_file);
+            info!("Legacy cargo-make file: {:#?} exists, target directory: {:#?} exists, copy to: {:#?}", legacy_file, target_directory, target_file);
 
             match copy(&legacy_file, &target_file) {
                 Ok(_) => {
-                    info!("Delete legacy cargo-make file: {:#?}", &legacy_file);
+                    info!("Delete legacy cargo-make file: {:#?}", legacy_file);
                     fsio::file::delete(&legacy_file).unwrap_or(());
 
                     // delete old directory (will only work if empty)
@@ -59,7 +53,7 @@ fn migrate_from_directory(
                 Err(error) => {
                     info!(
                         "Error while copying legacy file: {:#?} to: {:#?}, error: {:#?}",
-                        &legacy_file, &target_file, &error
+                        legacy_file, target_file, error
                     );
                     false
                 }
@@ -75,11 +69,11 @@ fn migrate_from_directory(
 pub(crate) fn migrate(target_directory: PathBuf, file: &str) -> bool {
     debug!(
         "Legacy cargo-make target_directory: {:#?} file: {:#?} ",
-        &target_directory, &file
+        target_directory, file
     );
 
     match get_legacy_cargo_make_home() {
-        Some(directory) => migrate_from_directory(target_directory, &file, &directory),
+        Some(directory) => migrate_from_directory(target_directory, file, &directory),
         None => true,
     }
 }

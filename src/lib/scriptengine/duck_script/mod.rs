@@ -21,8 +21,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 pub(crate) fn execute(
-    script: &Vec<String>,
-    cli_arguments: &Vec<String>,
+    script: &[String],
+    cli_arguments: &[String],
     flow_info: Option<&FlowInfo>,
     flow_state: Option<Rc<RefCell<FlowState>>>,
     validate: bool,
@@ -30,7 +30,7 @@ pub(crate) fn execute(
     let mut array_command = "@ = array".to_string();
     let mut index = 0;
     for _ in cli_arguments {
-        index = index + 1;
+        index += 1;
         array_command.push_str(format!(" ${{{}}}", index).as_str());
     }
 
@@ -43,7 +43,7 @@ pub(crate) fn execute(
     let mut script_text = script.join("\n");
     script_text.insert_str(
         0,
-        format!("exit_on_error true\n{}\n", &array_command).as_str(),
+        format!("exit_on_error true\n{}\n", array_command).as_str(),
     );
 
     let mut context = create_common_context(cli_arguments);
@@ -80,11 +80,11 @@ pub(crate) fn execute(
     }
 }
 
-pub(crate) fn create_common_context(cli_arguments: &Vec<String>) -> Context {
+pub(crate) fn create_common_context(cli_arguments: &[String]) -> Context {
     let mut context = Context::new();
     let mut index = 0;
     for argument in cli_arguments {
-        index = index + 1;
+        index += 1;
 
         context
             .variables

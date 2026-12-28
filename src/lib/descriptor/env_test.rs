@@ -6,10 +6,10 @@ use indexmap::IndexMap;
 
 #[test]
 fn merge_env_both_empty() {
-    let mut map1 = IndexMap::<String, EnvValue>::new();
-    let mut map2 = IndexMap::<String, EnvValue>::new();
+    let map1 = IndexMap::<String, EnvValue>::new();
+    let map2 = IndexMap::<String, EnvValue>::new();
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 0);
 }
 
@@ -183,7 +183,7 @@ fn merge_env_no_cycle_if_pointing_to_self_not_external() {
 
 #[test]
 fn merge_env_no_cycle_if_pointing_to_self_external() {
-    let mut map1 = IndexMap::<String, EnvValue>::new();
+    let map1 = IndexMap::<String, EnvValue>::new();
     let mut map2 = IndexMap::<String, EnvValue>::new();
 
     envmnt::set(
@@ -196,13 +196,13 @@ fn merge_env_no_cycle_if_pointing_to_self_external() {
         EnvValue::Value("${merge_env_no_cycle_if_pointing_to_self_external}".to_string()),
     );
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 1);
     let value = output
         .get("merge_env_no_cycle_if_pointing_to_self_external")
         .unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(
+        EnvValue::Value(value_string) => assert_eq!(
             value_string,
             &"${merge_env_no_cycle_if_pointing_to_self_external}".to_string()
         ),
@@ -212,16 +212,16 @@ fn merge_env_no_cycle_if_pointing_to_self_external() {
 
 #[test]
 fn merge_env_first_empty() {
-    let mut map1 = IndexMap::<String, EnvValue>::new();
+    let map1 = IndexMap::<String, EnvValue>::new();
     let mut map2 = IndexMap::<String, EnvValue>::new();
 
     map2.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 1);
     let value = output.get("test").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value".to_string()),
         _ => panic!("wrong value type"),
     };
 }
@@ -229,15 +229,15 @@ fn merge_env_first_empty() {
 #[test]
 fn merge_env_second_empty() {
     let mut map1 = IndexMap::<String, EnvValue>::new();
-    let mut map2 = IndexMap::<String, EnvValue>::new();
+    let map2 = IndexMap::<String, EnvValue>::new();
 
     map1.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 1);
     let value = output.get("test").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value".to_string()),
         _ => panic!("wrong value type"),
     };
 }
@@ -252,21 +252,21 @@ fn merge_env_both_with_values() {
     map2.insert("test21".to_string(), EnvValue::Value("value21".to_string()));
     map2.insert("test22".to_string(), EnvValue::Value("value22".to_string()));
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 3);
     let mut value = output.get("test1").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value1".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value1".to_string()),
         _ => panic!("wrong value type"),
     };
     value = output.get("test21").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value21".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value21".to_string()),
         _ => panic!("wrong value type"),
     };
     value = output.get("test22").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value22".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value22".to_string()),
         _ => panic!("wrong value type"),
     };
 }
@@ -305,21 +305,21 @@ fn merge_env_both_with_sub_envs() {
         EnvValue::Profile(extended_profile2),
     );
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 5);
     let mut value = output.get("test1").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value1".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value1".to_string()),
         _ => panic!("wrong value type"),
     };
     value = output.get("test21").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value21".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value21".to_string()),
         _ => panic!("wrong value type"),
     };
     value = output.get("test22").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value22".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value22".to_string()),
         _ => panic!("wrong value type"),
     };
     let mut sub_env_type = output.get("myprofile").unwrap();
@@ -328,21 +328,21 @@ fn merge_env_both_with_sub_envs() {
             assert_eq!(sub_env.len(), 3);
             value = sub_env.get("base1").unwrap();
             match value {
-                &EnvValue::Value(ref value_string) => {
+                EnvValue::Value(value_string) => {
                     assert_eq!(value_string, &"extended1".to_string())
                 }
                 _ => panic!("wrong value type"),
             };
             value = sub_env.get("base2").unwrap();
             match value {
-                &EnvValue::Value(ref value_string) => {
+                EnvValue::Value(value_string) => {
                     assert_eq!(value_string, &"base2".to_string())
                 }
                 _ => panic!("wrong value type"),
             };
             value = sub_env.get("extended2").unwrap();
             match value {
-                &EnvValue::Value(ref value_string) => {
+                EnvValue::Value(value_string) => {
                     assert_eq!(value_string, &"extended2".to_string())
                 }
                 _ => panic!("wrong value type"),
@@ -356,7 +356,7 @@ fn merge_env_both_with_sub_envs() {
             assert_eq!(sub_env.len(), 1);
             value = sub_env.get("test").unwrap();
             match value {
-                &EnvValue::Value(ref value_string) => {
+                EnvValue::Value(value_string) => {
                     assert_eq!(value_string, &"test1".to_string())
                 }
                 _ => panic!("wrong value type"),
@@ -382,16 +382,16 @@ fn merge_env_both_skip_current_task_env() {
         EnvValue::Value("test2".to_string()),
     );
 
-    let output = merge_env(&mut map1, &mut map2).expect("should have no cycle");
+    let output = merge_env(&map1, &map2).expect("should have no cycle");
     assert_eq!(output.len(), 2);
     let mut value = output.get("test1").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"value2".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"value2".to_string()),
         _ => panic!("wrong value type"),
     };
     value = output.get("CARGO_MAKE_CURRENT_TASK_TEST").unwrap();
     match value {
-        &EnvValue::Value(ref value_string) => assert_eq!(value_string, &"test1".to_string()),
+        EnvValue::Value(value_string) => assert_eq!(value_string, &"test1".to_string()),
         _ => panic!("wrong value type"),
     };
 }

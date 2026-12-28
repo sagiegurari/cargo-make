@@ -20,16 +20,16 @@ fn create_text_file_read_and_delete() {
 #[test]
 fn write_text_file_read_and_delete() {
     let file = "./target/_temp/file.txt";
-    let written = write_text_file(&file, "test\nend");
+    let written = write_text_file(file, "test\nend");
     assert!(written);
 
     let text = fsio::file::read_text_file(&file).unwrap();
 
     let mut file_path = PathBuf::new();
-    file_path.push(&file);
+    file_path.push(file);
     let read_text = read_text_file(&file_path).unwrap();
 
-    delete_file(&file);
+    delete_file(file);
 
     assert_eq!("test\nend".to_string(), text);
     assert_eq!(read_text, text);

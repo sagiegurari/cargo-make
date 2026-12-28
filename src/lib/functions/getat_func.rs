@@ -7,7 +7,7 @@
 #[path = "getat_func_test.rs"]
 mod getat_func_test;
 
-pub(crate) fn invoke(function_args: &Vec<String>) -> Vec<String> {
+pub(crate) fn invoke(function_args: &[String]) -> Vec<String> {
     if function_args.len() != 3 {
         error!(
             "split expects only 3 arguments (environment variable name, split by character, index)"
@@ -19,7 +19,7 @@ pub(crate) fn invoke(function_args: &Vec<String>) -> Vec<String> {
     let index: usize = match function_args[2].parse() {
         Ok(value) => value,
         Err(error) => {
-            error!("Invalid index value: {}", &error);
+            error!("Invalid index value: {}", error);
             return vec![]; // should not get here
         }
     };

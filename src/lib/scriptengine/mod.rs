@@ -132,7 +132,7 @@ pub(crate) fn get_engine_type(
         }
         None => {
             // if no runner specified, try to extract it from script content
-            let script_text = get_script_text(&script)?;
+            let script_text = get_script_text(script)?;
 
             let shebang = shebang_script::get_shebang(&script_text);
             match shebang.runner {
@@ -215,7 +215,7 @@ pub(crate) fn invoke_script_in_flow_context(
         None => vec![],
     };
 
-    invoke_script(
+    invoke_script(InvokeScriptOptions {
         script,
         script_runner,
         script_runner_args,
@@ -223,8 +223,8 @@ pub(crate) fn invoke_script_in_flow_context(
         validate,
         flow_info,
         flow_state,
-        &cli_arguments,
-    )
+        cli_arguments: &cli_arguments,
+    })
 }
 
 pub(crate) fn invoke_script_pre_flow(
@@ -235,32 +235,44 @@ pub(crate) fn invoke_script_pre_flow(
     validate: bool,
     cli_arguments: &Vec<String>,
 ) -> Result<bool, CargoMakeError> {
-    invoke_script(
+    invoke_script(InvokeScriptOptions {
         script,
         script_runner,
         script_runner_args,
         script_extension,
         validate,
-        None,
-        None,
+        flow_info: None,
+        flow_state: None,
         cli_arguments,
-    )
+    })
 }
 
-fn invoke_script(
-    script: &ScriptValue,
+struct InvokeScriptOptions<'a> {
+    script: &'a ScriptValue,
     script_runner: Option<String>,
     script_runner_args: Option<Vec<String>>,
     script_extension: Option<String>,
     validate: bool,
-    flow_info: Option<&FlowInfo>,
+    flow_info: Option<&'a FlowInfo>,
     flow_state: Option<Rc<RefCell<FlowState>>>,
-    cli_arguments: &Vec<String>,
-) -> Result<bool, CargoMakeError> {
-    let expanded_script_runner = match script_runner {
-        Some(ref value) => Some(environment::expand_value(value)),
-        None => None,
-    };
+    // Kept as &Vec: forwarded as-is to the OS and shell-to-batch engines.
+    cli_arguments: &'a Vec<String>,
+}
+
+fn invoke_script(options: InvokeScriptOptions) -> Result<bool, CargoMakeError> {
+    let InvokeScriptOptions {
+        script,
+        script_runner,
+        script_runner_args,
+        script_extension,
+        validate,
+        flow_info,
+        flow_state,
+        cli_arguments,
+    } = options;
+    let expanded_script_runner = script_runner
+        .as_ref()
+        .map(|value| environment::expand_value(value));
     let engine_type = get_engine_type(script, &expanded_script_runner, &script_extension)?;
 
     match engine_type {

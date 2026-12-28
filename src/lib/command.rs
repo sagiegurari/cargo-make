@@ -13,7 +13,7 @@ use crate::toolchain;
 use crate::types::{CommandSpec, Step, UnstableFeature};
 use run_script::{IoOptions, ScriptError, ScriptOptions};
 use std::io;
-use std::io::{Error, ErrorKind, Read};
+use std::io::{Error, Read};
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Once;
@@ -23,10 +23,7 @@ pub(crate) fn get_exit_code(exit_status: Result<ExitStatus, Error>, force: bool)
     match exit_status {
         Ok(code) => {
             if !code.success() {
-                match code.code() {
-                    Some(value) => value,
-                    None => -1,
-                }
+                code.code().unwrap_or(-1)
             } else {
                 0
             }
@@ -43,8 +40,8 @@ pub(crate) fn get_exit_code(exit_status: Result<ExitStatus, Error>, force: bool)
 
 pub(crate) fn get_exit_code_from_output(output: &io::Result<Output>, force: bool) -> i32 {
     match output {
-        &Ok(ref output_struct) => get_exit_code(Ok(output_struct.status), force),
-        &Err(ref error) => {
+        Ok(output_struct) => get_exit_code(Ok(output_struct.status), force),
+        Err(error) => {
             if !force {
                 error!("Error while executing command, error: {:#?}", error);
             }
@@ -73,11 +70,7 @@ fn is_silent() -> bool {
 fn is_silent_for_level(log_level: String) -> bool {
     let level = logger::get_level(&log_level);
 
-    match level {
-        logger::LogLevel::ERROR => true,
-        logger::LogLevel::OFF => true,
-        _ => false,
-    }
+    matches!(level, logger::LogLevel::ERROR | logger::LogLevel::OFF)
 }
 
 fn should_print_commands_by_default() -> bool {
@@ -102,15 +95,12 @@ fn should_print_commands_by_default() -> bool {
 fn should_print_commands_for_level(log_level: String) -> bool {
     let level = logger::get_level(&log_level);
 
-    match level {
-        logger::LogLevel::VERBOSE => true,
-        _ => false,
-    }
+    matches!(level, logger::LogLevel::VERBOSE)
 }
 
 /// Runs the requested script text and returns its output.
 pub(crate) fn run_script_get_output(
-    script_lines: &Vec<String>,
+    script_lines: &[String],
     script_runner: Option<String>,
     cli_arguments: &Vec<String>,
     capture_output: bool,
@@ -144,12 +134,12 @@ pub(crate) fn run_script_get_output(
 
 /// Runs the requested script text and panics in case of any script error.
 pub(crate) fn run_script_get_exit_code(
-    script_lines: &Vec<String>,
+    script_lines: &[String],
     script_runner: Option<String>,
     cli_arguments: &Vec<String>,
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
-    let output = run_script_get_output(&script_lines, script_runner, cli_arguments, false, None);
+    let output = run_script_get_output(script_lines, script_runner, cli_arguments, false, None);
 
     let exit_code = match output {
         Ok(output_struct) => output_struct.0,
@@ -172,8 +162,8 @@ pub(crate) fn run_command_get_output(
     let ctrl_c_handling = UnstableFeature::CtrlCHandling.is_env_set();
     let silent = is_silent();
 
-    debug!("Execute Command: {}", &command_string);
-    let mut command = Command::new(&command_string);
+    debug!("Execute Command: {}", command_string);
+    let mut command = Command::new(command_string);
 
     match *args {
         Some(ref args_vec) => {
@@ -194,7 +184,7 @@ pub(crate) fn run_command_get_output(
         command.stdout(Stdio::inherit()).stderr(Stdio::inherit());
     }
 
-    info!("Execute Command: {:?}", &command);
+    info!("Execute Command: {:?}", command);
 
     let output = if ctrl_c_handling {
         spawn_command(command)
@@ -202,7 +192,7 @@ pub(crate) fn run_command_get_output(
         command.output()
     };
 
-    debug!("Output: {:#?}", &output);
+    debug!("Output: {:#?}", output);
 
     output
 }
@@ -221,10 +211,7 @@ fn spawn_command(mut command: Command) -> io::Result<Output> {
     });
 
     if CTRL_C_COUNT.load(Ordering::Relaxed) != 0 {
-        Err(Error::new(
-            ErrorKind::Other,
-            "Shutting down - cannot run the command.",
-        ))?;
+        Err(Error::other("Shutting down - cannot run the command."))?;
     }
 
     let mut process = command.spawn()?;
@@ -267,7 +254,7 @@ pub(crate) fn run_command(
     args: &Option<Vec<String>>,
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
-    let output = run_command_get_output(&command_string, &args, false);
+    let output = run_command_get_output(command_string, args, false);
 
     let exit_code = get_exit_code_from_output(&output, !validate);
 
@@ -283,7 +270,7 @@ pub(crate) fn run_command_get_output_string(
     command_string: &str,
     args: &Option<Vec<String>>,
 ) -> Option<String> {
-    let output = run_command_get_output(&command_string, &args, true);
+    let output = run_command_get_output(command_string, args, true);
 
     let exit_code = get_exit_code_from_output(&output, true);
 
@@ -308,7 +295,7 @@ pub(crate) fn run(step: &Step) -> Result<(), CargoMakeError> {
         Some(ref command_string) => {
             let command_spec = match step.config.toolchain {
                 Some(ref toolchain) => {
-                    toolchain::wrap_command(&toolchain, &command_string, &step.config.args)
+                    toolchain::wrap_command(toolchain, command_string, &step.config.args)
                 }
                 None => CommandSpec {
                     command: command_string.to_string(),

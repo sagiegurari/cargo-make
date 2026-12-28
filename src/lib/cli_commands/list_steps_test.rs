@@ -16,7 +16,7 @@ fn check(
     match output_file {
         Some(file) => {
             run(
-                &config,
+                config,
                 output_format,
                 output_file,
                 &category,
@@ -25,16 +25,15 @@ fn check(
             .unwrap();
 
             let mut path = PathBuf::new();
-            path.push(&file);
+            path.push(file);
 
             let actual = io::read_text_file(&path).unwrap();
-            io::delete_file(&file);
+            io::delete_file(file);
 
             expect.assert_eq(&actual);
         }
         None => {
-            let actual =
-                create_list(&config, output_format, &category, hide_uninteresting).unwrap();
+            let actual = create_list(config, output_format, &category, hide_uninteresting).unwrap();
             expect.assert_eq(&actual);
         }
     }

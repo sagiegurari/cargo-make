@@ -150,7 +150,7 @@ fn get_workspace_members_config_single() {
     let members = get_workspace_members_config("test".to_string());
 
     assert_eq!(members.len(), 1);
-    assert!(members.contains(&"test".to_string()));
+    assert!(members.contains("test"));
 }
 
 #[test]
@@ -158,9 +158,9 @@ fn get_workspace_members_config_multiple() {
     let members = get_workspace_members_config("test1;test2;test3".to_string());
 
     assert_eq!(members.len(), 3);
-    assert!(members.contains(&"test1".to_string()));
-    assert!(members.contains(&"test2".to_string()));
-    assert!(members.contains(&"test3".to_string()));
+    assert!(members.contains("test1"));
+    assert!(members.contains("test2"));
+    assert!(members.contains("test3"));
 }
 
 #[test]
