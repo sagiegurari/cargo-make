@@ -486,6 +486,9 @@ fn run_task_invoked_valid() {
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
         freebsd_alias: Some("freebsd".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -503,6 +506,9 @@ fn run_task_invoked_valid() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let mut flow_info = create_empty_flow_info();

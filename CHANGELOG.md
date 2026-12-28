@@ -1,5 +1,18 @@
 ## CHANGELOG
 
+### v0.37.27 (2026-12-28)
+
+* Enhancement: --locked is now added by default to crate installations, opt out via CARGO_MAKE_CRATE_INSTALLATION_LOCKED=false #970
+* Bug Fix: Env reordering now applies to complex (decode/profile) values at set time #1222 #985
+* Enhancement: OpenBSD, NetBSD and DragonFly platform overrides, aliases and load scripts #1281
+* Enhancement: Fish shell completions via --completion fish #1279 #1249
+* Enhancement: Improved zsh completions using task list, keeping cargo make invocation #1276 (thanks @seflue)
+* Enhancement: CARGO_MAKE_CURRENT_DATE, CARGO_MAKE_CURRENT_TIME and CARGO_MAKE_CURRENT_TIMESTAMP env vars (UTC) #865
+* Enhancement: sort-dependencies and typos core tasks, cargo-udeps auto install for unused-dependencies #830 #831 #1024
+* Enhancement: aarch64-unknown-linux-gnu prebuilt binaries in publish workflow #1327 #541
+* Maintenance: Typos check in CI workflow #1024
+* Maintenance: rust-script validate=true test from #1157 (thanks @wmmc88)
+
 ### v0.37.26 (2026-12-28)
 
 * Maintenance - Upgrade duckscript to 0.10.2 and duckscriptsdk to 0.13.0

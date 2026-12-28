@@ -27,8 +27,12 @@ mod completion_test;
 pub fn generate_completions(shell: &str) -> Result<(), Box<dyn std::error::Error>> {
     match shell {
         "zsh" => {
-            generate_completion_zsh(None)?; // Use the `?` operator to propagate errors
-            Ok(()) // Return Ok if no error occurred
+            generate_completion_zsh(None)?;
+            Ok(())
+        }
+        "fish" => {
+            generate_completion_fish(None)?;
+            Ok(())
         }
         _ => {
             // Return an error for unsupported shell
@@ -77,112 +81,7 @@ fn generate_completion_zsh(
         }
     }
 
-    let completion_script = r#"
-#compdef cargo-make
-
-_cargo_make_tasks() {
-  local -a tasks
-  local -a task_list
-  local task_name task_desc
-
-  task_list=(${(f)"$(cargo make --list-all-steps 2>/dev/null)"})
-
-  for line in $task_list; do
-    if [[ $line =~ "^([^ ]+) - (.+)$" ]] && [[ ! $line =~ "^\[cargo-make\]" ]]; then
-      task_name=$match[1]
-      task_desc=$match[2]
-
-      if [[ "$task_desc" == "No Description." ]]; then
-        tasks+=("$task_name")
-      else
-        tasks+=("$task_name:$task_desc")
-      fi
-    fi
-  done
-
-  _describe 'task' tasks
-}
-
-_cargo_make_options() {
-  local -a options
-  local -a help_lines
-  local line long_opt short_opt arg_type desc
-
-  help_lines=(${(f)"$(cargo make --help 2>/dev/null)"})
-
-  for line in $help_lines; do
-    [[ $line =~ "^    --" ]] || continue
-
-    # Format: "    --option, -o <ARG>          Description [default: value]"
-    if [[ $line =~ "^    (--[a-zA-Z0-9-]+)(, (-[a-zA-Z]))? ?(<([^>]+)>)?[[:space:]]+(.+)$" ]]; then
-      long_opt=${match[1]}
-      short_opt=${match[3]}  # Note: index 3 because match[2] is the full ", -o" part
-      arg_type=${match[5]}   # Note: index 5 because match[4] is the full "<ARG>" part
-      desc=${match[6]}
-
-      # Clean description - remove default value info
-      desc=${desc%% \[*}
-    else
-      continue
-    fi
-
-    if [[ -n $arg_type ]]; then
-      case $long_opt in
-        --makefile)
-          options+=("${long_opt}[${desc}]:file:_files -g \"*.toml\"")
-          ;;
-        --task)
-          options+=("${long_opt}[${desc}]:task:_cargo_make_tasks")
-          ;;
-        --profile)
-          options+=("${long_opt}[${desc}]:profile:(development production test)")
-          ;;
-        --completion)
-          options+=("${long_opt}[${desc}]:shell:(zsh bash fish powershell elvish)")
-          ;;
-        --loglevel)
-          options+=("${long_opt}[${desc}]:level:(verbose info error off)")
-          ;;
-        --output-format)
-          options+=("${long_opt}[${desc}]:format:(default short-description markdown markdown-single-page markdown-sub-section autocomplete)")
-          ;;
-        --cwd)
-          options+=("${long_opt}[${desc}]:directory:_files -/")
-          ;;
-        --env-file|--output-file)
-          options+=("${long_opt}[${desc}]:file:_files")
-          ;;
-        *)
-          # Generic argument completion - covers --skip-tasks, --env, --list-category-steps, etc.
-          options+=("${long_opt}[${desc}]::")
-          ;;
-      esac
-
-      if [[ -n $short_opt ]]; then
-        case $short_opt in
-          -t) options+=("-t[${desc}]:task:_cargo_make_tasks") ;;
-          -p) options+=("-p[${desc}]:profile:(development production test)") ;;
-          -l) options+=("-l[${desc}]:level:(verbose info error off)") ;;
-          *) options+=("${short_opt}[${desc}]::") ;;  # Generic for -e and others
-        esac
-      fi
-    else
-      options+=("${long_opt}[${desc}]")
-      if [[ -n $short_opt ]]; then
-        options+=("${short_opt}[${desc}]")
-      fi
-    fi
-  done
-
-  _arguments "${options[@]}" '*:task:_cargo_make_tasks'
-}
-
-_cargo_make() {
-  _cargo_make_options
-}
-
-_cargo_make "$@"
-"#;
+    let completion_script = zsh_completion_script();
 
     fs::write(&completion_file, completion_script)?;
     println!("\nWrote tasks completion script to: {}", completion_file);
@@ -192,5 +91,69 @@ _cargo_make "$@"
     println!("    autoload -Uz compinit && compinit");
     println!("\nThen, restart your terminal or run 'source ~/.zshrc'.");
 
+    Ok(())
+}
+
+pub(crate) fn zsh_completion_script() -> &'static str {
+    r#"
+#compdef cargo make cargo-make makers
+
+_cargo_make() {
+    local -a tasks
+    tasks=(${(f)"$(cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null)"})
+    _describe -t tasks 'cargo-make tasks' tasks
+}
+
+_cargo_make "$@"
+"#
+}
+
+pub(crate) fn fish_completion_script() -> &'static str {
+    r#"# Fish completion for cargo-make / makers
+function __cargo_make_tasks
+    cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null
+end
+
+complete -c cargo-make -f -a '(__cargo_make_tasks)'
+complete -c makers -f -a '(__cargo_make_tasks)'
+complete -c cargo -n '__fish_seen_subcommand_from make' -f -a '(__cargo_make_tasks)'
+"#
+}
+
+fn generate_completion_fish(
+    input: Option<&mut dyn io::Read>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let home_dir = std::env::var("HOME")?;
+    let completions_dir = format!("{}/.config/fish/completions", home_dir);
+    let completion_file = format!("{}/cargo-make.fish", completions_dir);
+
+    if !Path::new(&completions_dir).exists() {
+        fs::create_dir_all(&completions_dir)?;
+    }
+
+    if Path::new(&completion_file).exists() {
+        let mut input_str = String::new();
+        let reader: Box<dyn io::Read> = match input {
+            Some(input) => Box::new(input),
+            None => Box::new(io::stdin()),
+        };
+        let mut buf_reader = io::BufReader::new(reader);
+        println!(
+            "File {} already exists. Overwrite? (y/n): ",
+            completion_file
+        );
+        buf_reader.read_line(&mut input_str)?;
+        if input_str.trim().to_lowercase() != "y" {
+            println!("Aborted overwriting the file.");
+            return Ok(());
+        }
+    }
+
+    fs::write(&completion_file, fish_completion_script())?;
+    println!("\nWrote tasks completion script to: {}", completion_file);
+    println!(
+        "Restart fish or run 'source {}' to enable it.",
+        completion_file
+    );
     Ok(())
 }

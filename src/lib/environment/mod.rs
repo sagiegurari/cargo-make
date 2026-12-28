@@ -11,6 +11,7 @@ mod mod_test;
 
 use crate::command;
 use crate::condition;
+use crate::descriptor::env::reorder_env;
 use crate::error::CargoMakeError;
 use crate::io;
 use crate::profile;
@@ -200,6 +201,7 @@ pub(crate) fn set_env_for_config(
 ) {
     debug!("Setting Up Env.");
 
+    let env = reorder_env(&env);
     for (key, env_value) in &env {
         debug!("Setting env: {} = {:#?}", key, env_value);
 
@@ -325,6 +327,42 @@ fn initialize_env(config: &Config, cli_args: &Vec<String>) -> Result<(), CargoMa
     set_env_for_config(config.env.clone(), additional_profiles, true);
 
     set_env_scripts(config.env_scripts.clone(), cli_args)
+}
+
+/// Formats unix timestamp as (date, time) in UTC. #865
+pub(crate) fn format_utc_date_time(timestamp_secs: u64) -> (String, String) {
+    let days = (timestamp_secs / 86400) as i64;
+    let secs_of_day = timestamp_secs % 86400;
+    // civil-from-days algorithm (Howard Hinnant)
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    (
+        format!("{:04}-{:02}-{:02}", year, m, d),
+        format!(
+            "{:02}:{:02}:{:02}",
+            secs_of_day / 3600,
+            (secs_of_day % 3600) / 60,
+            secs_of_day % 60
+        ),
+    )
+}
+
+fn setup_env_for_date_time() {
+    if let Ok(duration) = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
+        let timestamp = duration.as_secs();
+        let (date, time) = format_utc_date_time(timestamp);
+        envmnt::set("CARGO_MAKE_CURRENT_DATE", date);
+        envmnt::set("CARGO_MAKE_CURRENT_TIME", time);
+        envmnt::set("CARGO_MAKE_CURRENT_TIMESTAMP", timestamp.to_string());
+    }
 }
 
 fn setup_env_for_duckscript() {
@@ -563,6 +601,7 @@ pub(crate) fn setup_env(
 ) -> Result<EnvInfo, CargoMakeError> {
     envmnt::set_bool("CARGO_MAKE", true);
     envmnt::set("CARGO_MAKE_TASK", task);
+    setup_env_for_date_time();
 
     envmnt::set("CARGO_MAKE_COMMAND", &cli_args.command);
 

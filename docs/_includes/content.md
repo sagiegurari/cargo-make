@@ -1234,7 +1234,7 @@ echo "Hello World From Linux"
 
 This means, however, that you will have to redefine all attributes in the override task that you want to carry with you from the parent task.<br>
 **Important: alias comes before checking override task, so if the parent task has an alias, it will be redirected to that task instead of the override.**<br>
-**To have an alias redirect per-platform, use the linux_alias, windows_alias, mac_alias, freebsd_alias attributes.**<br>
+**To have an alias redirect per-platform, use the linux_alias, windows_alias, mac_alias, freebsd_alias, openbsd_alias, netbsd_alias, dragonfly_alias attributes.**<br>
 **In addition, aliases cannot be defined in platform override tasks, only in parent tasks.**
 
 <a name="usage-task-extend-attribute"></a>
@@ -1716,7 +1716,7 @@ The following condition types are available:
 
 * **profile** - See [profiles](#usage-profiles) for more info
 * **os** - List of OS names (Windows, macOS, iOS, Linux, Android, etc... as defined by cfg!(target_os))
-* **platforms** - List of platform names (windows, linux, mac, freebsd)
+* **platforms** - List of platform names (windows, linux, mac, freebsd, openbsd, netbsd, dragonfly)
 * **channels** - List of rust channels (stable, beta, nightly)
 * **env_set** - List of environment variables that must be defined
 * **env_not_set** - List of environment variables that must not be defined
@@ -2051,10 +2051,9 @@ args = ["make", "--version"]
 <a name="usage-installing-locked"></a>
 #### Global Lock Of Versions
 
-In case [min_version](#usage-installing-version) is defined,
-you can have the **--locked** flag automatically added to the crate installation command
-by defining the **`CARGO_MAKE_CRATE_INSTALLATION_LOCKED`=true** environment variable.
-If version is defined instead of min_version, this will automatically be set as true.
+The **--locked** flag is automatically added to crate installation commands by default,
+so a broken transitive dependency release cannot break installation.
+To opt out, define the **`CARGO_MAKE_CRATE_INSTALLATION_LOCKED`=false** environment variable.
 
 <a name="usage-installing-alternate-cargo-install-commands"></a>
 #### Alternate Cargo Install Commands

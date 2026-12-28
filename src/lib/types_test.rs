@@ -1840,6 +1840,9 @@ fn task_extend_both_have_misc_data() {
         windows_alias: None,
         mac_alias: None,
         freebsd_alias: None,
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate_args: None,
         install_script: None,
         args: None,
@@ -1854,6 +1857,9 @@ fn task_extend_both_have_misc_data() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     base.extend(&extended);
@@ -1946,6 +1952,9 @@ fn task_extend_extended_have_all_fields() {
         windows_alias: None,
         mac_alias: None,
         freebsd_alias: None,
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate_args: None,
         install_script: None,
         args: None,
@@ -1960,6 +1969,9 @@ fn task_extend_extended_have_all_fields() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let mut env = IndexMap::new();
@@ -2009,6 +2021,9 @@ fn task_extend_extended_have_all_fields() {
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
         freebsd_alias: Some("freebsd".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2234,6 +2249,9 @@ fn task_extend_extended_have_all_fields() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     base.extend(&extended);
@@ -2379,6 +2397,9 @@ fn task_extend_clear_with_no_data() {
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
         freebsd_alias: Some("freebsd".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2604,6 +2625,9 @@ fn task_extend_clear_with_no_data() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let mut extended = Task::new();
@@ -2701,6 +2725,9 @@ fn task_extend_clear_with_all_data() {
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
         freebsd_alias: Some("freebsd".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2926,6 +2953,9 @@ fn task_extend_clear_with_all_data() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     base.extend(&extended);
@@ -3017,6 +3047,9 @@ fn task_get_normalized_task_undefined() {
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
         freebsd_alias: Some("freebsd".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: None,
         command: Some("command".to_string()),
@@ -3054,6 +3087,9 @@ fn task_get_normalized_task_undefined() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3152,6 +3188,9 @@ fn task_get_normalized_task_with_override_no_clear() {
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
         freebsd_alias: Some("bad".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3272,6 +3311,9 @@ fn task_get_normalized_task_with_override_no_clear() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3383,6 +3425,9 @@ fn task_get_normalized_task_with_override_clear_false() {
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
         freebsd_alias: Some("bad".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3510,6 +3555,9 @@ fn task_get_normalized_task_with_override_clear_false() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3618,6 +3666,9 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
         freebsd_alias: Some("bad".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3703,6 +3754,9 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3797,6 +3851,9 @@ fn task_get_normalized_task_with_override_clear_true() {
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
         freebsd_alias: Some("bad".to_string()),
+        openbsd_alias: None,
+        netbsd_alias: None,
+        dragonfly_alias: None,
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3882,6 +3939,9 @@ fn task_get_normalized_task_with_override_clear_true() {
         windows: None,
         mac: None,
         freebsd: None,
+        openbsd: None,
+        netbsd: None,
+        dragonfly: None,
     };
 
     let normalized_task = task.get_normalized_task();

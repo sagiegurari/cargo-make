@@ -689,12 +689,53 @@ condition = { channels = [
 ], env_true = [
   "CARGO_MAKE_CRATE_HAS_DEPENDENCIES",
 ] }
+install_crate = "cargo-udeps"
 toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 command = "cargo"
 args = ["udeps"]
 
 [tasks.post-unused-dependencies]
 category = "CI"
+
+[tasks.pre-sort-dependencies]
+category = "CI"
+
+[tasks.sort-dependencies]
+description = "Sorts cargo dependencies via cargo-sort plugin."
+category = "CI"
+install_crate = "cargo-sort"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
+command = "cargo"
+args = ["sort", "--workspace"]
+
+[tasks.post-sort-dependencies]
+category = "CI"
+
+[tasks.sort-dependencies-flow]
+description = "Runs sort dependencies flow."
+category = "CI"
+dependencies = [
+  "pre-sort-dependencies",
+  "sort-dependencies",
+  "post-sort-dependencies",
+]
+
+[tasks.pre-typos]
+category = "CI"
+
+[tasks.typos]
+description = "Checks for typos via typos-cli."
+category = "CI"
+install_crate = { crate_name = "typos-cli", binary = "typos", test_arg = "--help" }
+command = "typos"
+
+[tasks.post-typos]
+category = "CI"
+
+[tasks.typos-flow]
+description = "Runs typos flow."
+category = "CI"
+dependencies = ["pre-typos", "typos", "post-typos"]
 
 [tasks.install-clippy-any]
 description = "Installs the latest clippy code linter via cargo install via rustup or directly from github."

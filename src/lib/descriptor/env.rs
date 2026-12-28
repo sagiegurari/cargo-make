@@ -106,7 +106,21 @@ fn env_depends_on_find(val: &str) -> Vec<&str> {
 fn env_depends_on(val: &EnvValue) -> Vec<&str> {
     match val {
         EnvValue::Value(value) => env_depends_on_find(value),
-        EnvValue::Decode(EnvValueDecode { source, .. }) => env_depends_on_find(source),
+        EnvValue::Decode(EnvValueDecode {
+            source,
+            default_value,
+            mapping,
+            ..
+        }) => {
+            let mut depends_on = env_depends_on_find(source);
+            if let Some(default_value) = default_value {
+                depends_on.extend(env_depends_on_find(default_value));
+            }
+            for mapped in mapping.values() {
+                depends_on.extend(env_depends_on_find(mapped));
+            }
+            depends_on
+        }
         EnvValue::List(values) => values
             .iter()
             .map(|value| env_depends_on_find(value))
@@ -118,8 +132,17 @@ fn env_depends_on(val: &EnvValue) -> Vec<&str> {
         EnvValue::Conditional(EnvValueConditioned { value, .. }) => env_depends_on_find(value),
         EnvValue::PathGlob(EnvValuePathGlob { glob, .. }) => env_depends_on_find(glob),
         EnvValue::Script(script) => env_depends_on_find_script(script),
+        EnvValue::Profile(sub_env) => sub_env.values().flat_map(env_depends_on).collect(),
         _ => vec![],
     }
+}
+
+/// Reorders env vars so dependencies are set before dependents.
+/// Used at set time (#1222/#985) so complex and profile values are
+/// ordered even when they did not pass through descriptor merging.
+pub(crate) fn reorder_env(env: &IndexMap<String, EnvValue>) -> IndexMap<String, EnvValue> {
+    let empty = IndexMap::new();
+    merge_env(&empty, env).unwrap_or_else(|_| env.clone())
 }
 
 pub(crate) fn merge_env(
