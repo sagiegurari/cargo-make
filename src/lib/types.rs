@@ -35,6 +35,60 @@ pub fn get_platform_name() -> String {
     }
 }
 
+/// Boolean which can also be provided as a "true"/"false" string.
+///
+/// Duckscript variables are always strings, so a plugin which passes the task
+/// via json_parse and json_encode turns all boolean values into strings.
+struct BoolValue(bool);
+
+impl<'de> serde::de::Deserialize<'de> for BoolValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::de::Deserializer<'de>,
+    {
+        struct BoolVisitor;
+        impl<'de> serde::de::Visitor<'de> for BoolVisitor {
+            type Value = BoolValue;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a boolean")
+            }
+
+            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+                Ok(BoolValue(value))
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "true" => Ok(BoolValue(true)),
+                    "false" => Ok(BoolValue(false)),
+                    _ => Err(E::invalid_value(serde::de::Unexpected::Str(value), &self)),
+                }
+            }
+        }
+        deserializer.deserialize_any(BoolVisitor)
+    }
+}
+
+fn deserialize_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::de::Deserializer<'de>,
+{
+    let value: BoolValue = serde::de::Deserialize::deserialize(deserializer)?;
+    Ok(value.0)
+}
+
+fn deserialize_optional_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::de::Deserializer<'de>,
+{
+    let value: Option<BoolValue> = serde::de::Deserialize::deserialize(deserializer)?;
+    Ok(value.map(|value| value.0))
+}
+
 fn get_namespaced_task_name(namespace: &str, task: &str) -> String {
     let mut namespaced_task = String::new();
 
@@ -453,6 +507,7 @@ pub struct EnvFileInfo {
     /// The profile name this file is relevant to
     pub profile: Option<String>,
     /// If true, only set the env vars if not already defined
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub defaults_only: Option<bool>,
 }
 
@@ -484,6 +539,7 @@ pub struct EnvValueScript {
     /// The script to execute to get the env value
     pub script: Vec<String>,
     /// True/False to enable multi line env values
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub multi_line: Option<bool>,
     /// The condition to validate
     pub condition: Option<TaskCondition>,
@@ -508,6 +564,7 @@ pub struct EnvValueDecode {
 /// Enables to unset env variables
 pub struct EnvValueUnset {
     /// If true, the env variable will be unset, else ignored
+    #[serde(deserialize_with = "deserialize_bool")]
     pub unset: bool,
 }
 
@@ -526,8 +583,10 @@ pub struct EnvValuePathGlob {
     /// The glob used to fetch all paths
     pub glob: String,
     /// True to include files (default is true if undefined)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub include_files: Option<bool>,
     /// True to include directories (default is true if undefined)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub include_dirs: Option<bool>,
     /// Enables to respect ignore files
     pub ignore_type: Option<String>,
@@ -634,6 +693,7 @@ pub struct InstallCargoPluginInfo {
     /// Optional alternate 'install' command
     pub install_command: Option<String>,
     /// Optional add force flag (if needed), default is true
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub force: Option<bool>,
 }
 
@@ -705,6 +765,7 @@ pub struct InstallCrateInfo {
     /// Optional alternate 'install' command
     pub install_command: Option<String>,
     /// Optional add force flag (if needed), default is true
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub force: Option<bool>,
 }
 
@@ -811,7 +872,7 @@ impl PartialEq for InstallRustupComponentInfo {
 /// Install crate name or params
 pub enum InstallCrate {
     /// Enables to prevent installation flow
-    Enabled(bool),
+    Enabled(#[serde(deserialize_with = "deserialize_bool")] bool),
     /// The value as string
     Value(String),
     /// Install crate params
@@ -865,8 +926,10 @@ pub struct RunTaskDetails {
     /// The task name
     pub name: RunTaskName,
     /// True to fork the task to a new sub process
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub fork: Option<bool>,
     /// True to run all tasks in parallel (default false)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub parallel: Option<bool>,
     /// Cleanup task name
     pub cleanup_task: Option<String>,
@@ -878,8 +941,10 @@ pub struct RunTaskRoutingInfo {
     /// The task name
     pub name: RunTaskName,
     /// True to fork the task to a new sub process
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub fork: Option<bool>,
     /// True to run all tasks in parallel (default false)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub parallel: Option<bool>,
     /// Cleanup task name
     pub cleanup_task: Option<String>,
@@ -909,12 +974,15 @@ pub struct WatchOptions {
     /// Watch version to install if not already installed
     pub version: Option<String>,
     /// Postpone first run until a file changes
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub postpone: Option<bool>,
     /// Ignore a glob/gitignore-style pattern
     pub ignore_pattern: Option<MaybeArray<String>>,
     /// Do not use .gitignore files
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub no_git_ignore: Option<bool>,
     /// Show paths that changed
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub why: Option<bool>,
     /// Select which files/folders to watch
     pub watch: Option<Vec<String>>,
@@ -995,7 +1063,7 @@ impl PartialEq for WatchOptions {
 /// Holds watch options or simple true/false value
 pub enum TaskWatchOptions {
     /// True/False to enable/disable watch
-    Boolean(bool),
+    Boolean(#[serde(deserialize_with = "deserialize_bool")] bool),
     /// Extended configuration for watch
     Options(WatchOptions),
 }
@@ -1020,7 +1088,7 @@ impl PartialEq for TaskWatchOptions {
 /// Holds deprecation info such as true/false/message
 pub enum DeprecationInfo {
     /// True/False flag (true is deprecated)
-    Boolean(bool),
+    Boolean(#[serde(deserialize_with = "deserialize_bool")] bool),
     /// Deprecation message
     Message(String),
 }
@@ -1046,6 +1114,7 @@ pub struct FileScriptValue {
     /// Script file name
     pub file: String,
     /// True for absolute path (default false)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub absolute_path: Option<bool>,
 }
 
@@ -1088,20 +1157,24 @@ pub enum ConditionScriptValue {
 /// Holds a single task configuration such as command and dependencies list
 pub struct Task {
     /// if true, it should ignore all data in base task
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub clear: Option<bool>,
     /// Task description
     pub description: Option<String>,
     /// Category name used to document the task
     pub category: Option<String>,
     /// if true, the command/script of this task will not be invoked, dependencies however will be
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub disabled: Option<bool>,
     /// if true, the task is hidden from the list of available tasks and also cannot be invoked directly from cli
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub private: Option<bool>,
     /// if not false, this task is defined as deprecated
     pub deprecated: Option<DeprecationInfo>,
     /// Extend any task based on the defined name
     pub extend: Option<String>,
     /// set to false to notify cargo-make that this is not a workspace and should not call task for every member (same as --no-workspace CLI flag)
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub workspace: Option<bool>,
     /// Optional plugin used to execute the task
     pub plugin: Option<String>,
@@ -1114,8 +1187,10 @@ pub struct Task {
     /// The script runner arguments before the script file path
     pub condition_script_runner_args: Option<Vec<String>>,
     /// if true, any error while executing the task will be printed but will not break the build
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub ignore_errors: Option<bool>,
     /// DEPRECATED, replaced with ignore_errors
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub force: Option<bool>,
     /// The env files to setup before running the task commands
     pub env_files: Option<Vec<EnvFile>>,
@@ -1947,14 +2022,17 @@ impl Task {
 /// Holds a single task configuration for a specific platform as an override of another task
 pub struct PlatformOverrideTask {
     /// if true, it should ignore all data in base task
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub clear: Option<bool>,
     /// The task description (#1266)
     pub description: Option<String>,
     /// The task category (#1266)
     pub category: Option<String>,
     /// if true, the command/script of this task will not be invoked, dependencies however will be
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub disabled: Option<bool>,
     /// if true, the task is hidden from the list of available tasks and also cannot be invoked directly from cli
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub private: Option<bool>,
     /// if not false, this task is defined as deprecated
     pub deprecated: Option<DeprecationInfo>,
@@ -1971,8 +2049,10 @@ pub struct PlatformOverrideTask {
     /// The script runner arguments before the script file path
     pub condition_script_runner_args: Option<Vec<String>>,
     /// if true, any error while executing the task will be printed but will not break the build
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub ignore_errors: Option<bool>,
     /// DEPRECATED, replaced with ignore_errors
+    #[serde(default, deserialize_with = "deserialize_optional_bool")]
     pub force: Option<bool>,
     /// The env files to setup before running the task commands
     pub env_files: Option<Vec<EnvFile>>,
