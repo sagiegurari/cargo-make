@@ -3401,17 +3401,8 @@ pipeline:
 
 <a name="usage-ci-cirrus"></a>
 #### Cirrus CI
-This is a minimal `.cirrus.yml` example for running the ci-flow task:
-
-```yaml
-container:
-  image: rust:latest
-
-task:
-  name: ci-flow
-  install_script: cargo install --debug cargo-make
-  flow_script: cargo make ci-flow
-```
+Cirrus CI [shut down on June 1, 2026](https://cirruslabs.org/).<br>
+To move a `.cirrus.yml` build, start from the [Github Actions](#usage-ci-github-actions) example above. Other services, such as [Depot CI](https://depot.dev/docs/ci/overview), also run workflows written in that format.
 
 <a name="usage-predefined-flows"></a>
 ### Predefined Flows
