@@ -3,12 +3,19 @@ on:
   push:
     tags:
       - '*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build binaries for'
+        required: true
 env:
   CLICOLOR_FORCE: 1
 jobs:
   build:
     name: Publish for ${{ matrix.binary_target }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -25,25 +32,20 @@ jobs:
             binary_target: aarch64-apple-darwin
     steps:
     - name: Install musl tools
-      if: matrix.os == 'ubuntu-latest'
-      run: sudo apt-get install musl-tools
+      if: matrix.binary_target == 'x86_64-unknown-linux-musl'
+      run: sudo apt-get install -y musl-tools
     - name: Checkout
-      uses: actions/checkout@v2
-    - name: Update rust
-      run: |
-        rustup override set stable
-        rustup update stable
-        rustup target add ${{ matrix.binary_target }}
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.tag || github.ref }}
+    - name: Install rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ matrix.binary_target }}
     - name: Build Binary
-      uses: actions-rs/cargo@v1
-      with:
-        command: run
-        args: --bin cargo-make --target-dir target_ci -- make --env CARGO_MAKE_RELEASE_FLOW_TARGET=${{ matrix.binary_target }} zip-release-ci-flow
+      run: cargo run --bin cargo-make --target-dir target_ci -- make --env CARGO_MAKE_RELEASE_FLOW_TARGET=${{ matrix.binary_target }} zip-release-ci-flow
     - name: Upload Binaries
-      uses: svenstaro/upload-release-action@v1-release
+      uses: softprops/action-gh-release@v2
       with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
-        file: '*.zip'
-        tag: ${{ github.ref }}
-        overwrite: true
-        file_glob: true
+        tag_name: ${{ inputs.tag || github.ref_name }}
+        files: '*.zip'
