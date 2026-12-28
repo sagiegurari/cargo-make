@@ -54,7 +54,7 @@ fn load_from_file(file: &str) -> Result<Vec<(String, Task)>, CargoMakeError> {
                 }
             }
         } else {
-            error!("Invalid config file path provided: {}", &file);
+            error!("Invalid config file path provided: {}", file);
         }
     }
 

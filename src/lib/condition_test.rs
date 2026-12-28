@@ -5020,7 +5020,7 @@ fn validate_condition_for_step_invalid_rust_version() {
 
     let rustinfo = rust_info::get();
     let mut version = rustinfo.version.unwrap();
-    version.push_str("1");
+    version.push('1');
 
     step.config.condition = Some(TaskCondition {
         condition_type: None,
@@ -6071,7 +6071,7 @@ fn validate_rust_version_with_valid_condition() {
 fn validate_rust_version_with_invalid_condition() {
     let rustinfo = rust_info::get();
     let mut version = rustinfo.version.unwrap();
-    version.push_str("1");
+    version.push('1');
 
     let condition = TaskCondition {
         condition_type: None,

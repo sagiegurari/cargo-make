@@ -3,13 +3,13 @@ use super::*;
 #[test]
 #[should_panic]
 fn run_function_empty() {
-    run_function("", &vec![]).unwrap();
+    run_function("", &[]).unwrap();
 }
 
 #[test]
 #[should_panic]
 fn run_function_not_exists() {
-    run_function("bad", &vec![]).unwrap();
+    run_function("bad", &[]).unwrap();
 }
 
 #[test]
@@ -18,7 +18,7 @@ fn run_function_split() {
 
     let output = run_function(
         "split",
-        &vec!["TEST_MOD_SPLIT_FUNC_MOD".to_string(), ",".to_string()],
+        &["TEST_MOD_SPLIT_FUNC_MOD".to_string(), ",".to_string()],
     )
     .unwrap();
 
@@ -31,7 +31,7 @@ fn run_function_getat() {
 
     let output = run_function(
         "getat",
-        &vec![
+        &[
             "TEST_MOD_GETAT_FUNC_MOD".to_string(),
             ",".to_string(),
             "2".to_string(),
@@ -48,7 +48,7 @@ fn run_function_remove_empty() {
 
     let output = run_function(
         "remove-empty",
-        &vec!["TEST_MOD_REMOVE_EMPTY_FUNC_MOD".to_string()],
+        &["TEST_MOD_REMOVE_EMPTY_FUNC_MOD".to_string()],
     )
     .unwrap();
 
@@ -59,7 +59,7 @@ fn run_function_remove_empty() {
 fn run_function_trim() {
     envmnt::set("TEST_MOD_TRIM_FUNC_MOD", "    ");
 
-    let output = run_function("trim", &vec!["TEST_MOD_TRIM_FUNC_MOD".to_string()]).unwrap();
+    let output = run_function("trim", &["TEST_MOD_TRIM_FUNC_MOD".to_string()]).unwrap();
 
     assert_eq!(output.len(), 0);
 }
@@ -70,7 +70,7 @@ fn run_function_decode() {
 
     let output = run_function(
         "decode",
-        &vec![
+        &[
             "TEST_MOD_DECODE_FUNC_MOD".to_string(),
             "development".to_string(),
             "dev".to_string(),

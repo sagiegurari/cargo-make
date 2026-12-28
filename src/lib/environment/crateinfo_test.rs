@@ -421,7 +421,7 @@ fn expand_glob_members_empty() {
 fn expand_glob_members_found() {
     let mut members = expand_glob_members("examples/workspace/*");
 
-    assert!(members.len() > 0);
+    assert!(!members.is_empty());
     assert!(members
         .iter()
         .position(|member| member == "examples/workspace/member1")
@@ -429,7 +429,7 @@ fn expand_glob_members_found() {
 
     members = expand_glob_members("examples/workspace2/mem*");
 
-    assert!(members.len() > 0);
+    assert!(!members.is_empty());
     assert!(members
         .iter()
         .position(|member| member == "examples/workspace2/member2")
@@ -437,7 +437,7 @@ fn expand_glob_members_found() {
 
     members = expand_glob_members("examples/workspace/member*");
 
-    assert!(members.len() > 0);
+    assert!(!members.is_empty());
     assert!(members
         .iter()
         .position(|member| member == "examples/workspace/member1")

@@ -54,7 +54,7 @@ fn merge_tasks(
         let mut task = value.clone();
 
         task = match base.get(key) {
-            Some(ref value) => {
+            Some(value) => {
                 let mut merged_task = Task::new();
 
                 merged_task.extend(value);
@@ -62,7 +62,7 @@ fn merge_tasks(
 
                 if merge_task_env && value.env.is_some() && task.env.is_some() {
                     let extended_env = task.env.clone().unwrap();
-                    let clear = task.clear.clone().unwrap_or(false);
+                    let clear = task.clear.unwrap_or(false);
                     if extended_env.len() == 2
                         && extended_env.contains_key("CARGO_MAKE_CURRENT_TASK_INITIAL_MAKEFILE")
                         && extended_env
@@ -95,31 +95,28 @@ fn add_file_location_info(
         None => "".to_string(),
     };
 
-    match external_config.env_files {
-        Some(env_files) => {
-            let mut modified_env_files = vec![];
+    if let Some(env_files) = external_config.env_files {
+        let mut modified_env_files = vec![];
 
-            for env_file in env_files {
-                match env_file {
-                    EnvFile::Path(path) => {
-                        let mut info = EnvFileInfo::new(path);
+        for env_file in env_files {
+            match env_file {
+                EnvFile::Path(path) => {
+                    let mut info = EnvFileInfo::new(path);
+                    info.base_path = Some(base_directory.clone());
+
+                    modified_env_files.push(EnvFile::Info(info));
+                }
+                EnvFile::Info(mut info) => {
+                    if info.base_path.is_none() {
                         info.base_path = Some(base_directory.clone());
-
-                        modified_env_files.push(EnvFile::Info(info));
                     }
-                    EnvFile::Info(mut info) => {
-                        if info.base_path.is_none() {
-                            info.base_path = Some(base_directory.clone());
-                        }
 
-                        modified_env_files.push(EnvFile::Info(info));
-                    }
+                    modified_env_files.push(EnvFile::Info(info));
                 }
             }
-
-            external_config.env_files = Some(modified_env_files);
         }
-        None => (),
+
+        external_config.env_files = Some(modified_env_files);
     };
 
     let mut tasks_map = IndexMap::new();
@@ -181,37 +178,25 @@ fn merge_external_configs(
     parent_config: ExternalConfig,
 ) -> Result<ExternalConfig, CargoMakeError> {
     // merge env files
-    let mut parent_env_files = match parent_config.env_files {
-        Some(env_files) => env_files,
-        None => vec![],
-    };
-    let mut extended_env_files = match config.env_files {
-        Some(env_files) => env_files,
-        None => vec![],
-    };
-    let all_env_files = merge_env_files(&mut parent_env_files, &mut extended_env_files);
+    let parent_env_files = parent_config.env_files.unwrap_or_default();
+    let extended_env_files = config.env_files.unwrap_or_default();
+    let all_env_files = merge_env_files(&parent_env_files, &extended_env_files);
 
     // merge env
-    let mut parent_env = match parent_config.env {
+    let parent_env = match parent_config.env {
         Some(env) => env,
         None => IndexMap::new(),
     };
-    let mut extended_env = match config.env {
+    let extended_env = match config.env {
         Some(env) => env,
         None => IndexMap::new(),
     };
-    let all_env = merge_env(&mut parent_env, &mut extended_env)?;
+    let all_env = merge_env(&parent_env, &extended_env)?;
 
     // merge env scripts
-    let mut parent_env_scripts = match parent_config.env_scripts {
-        Some(env_scripts) => env_scripts,
-        None => vec![],
-    };
-    let mut extended_env_scripts = match config.env_scripts {
-        Some(env_scripts) => env_scripts,
-        None => vec![],
-    };
-    let all_env_scripts = merge_env_scripts(&mut parent_env_scripts, &mut extended_env_scripts);
+    let parent_env_scripts = parent_config.env_scripts.unwrap_or_default();
+    let extended_env_scripts = config.env_scripts.unwrap_or_default();
+    let all_env_scripts = merge_env_scripts(&parent_env_scripts, &extended_env_scripts);
 
     // merge tasks
     let mut parent_tasks = match parent_config.tasks {
@@ -225,14 +210,12 @@ fn merge_external_configs(
     let all_tasks = merge_tasks(&mut parent_tasks, &mut extended_tasks, false);
 
     let mut config_section = ConfigSection::new();
-    if parent_config.config.is_some() {
-        let mut config_section_data = parent_config.config.unwrap();
-        debug!("Adding parent config section: {:#?}", &config_section_data);
+    if let Some(mut config_section_data) = parent_config.config {
+        debug!("Adding parent config section: {:#?}", config_section_data);
         config_section.extend(&mut config_section_data);
     }
-    if config.config.is_some() {
-        let mut config_section_data = config.config.unwrap();
-        debug!("Adding config section: {:#?}", &config_section_data);
+    if let Some(mut config_section_data) = config.config {
+        debug!("Adding config section: {:#?}", config_section_data);
         config_section.extend(&mut config_section_data);
     }
 
@@ -257,7 +240,7 @@ fn load_descriptor_extended_makefiles(
 ) -> Result<ExternalConfig, CargoMakeError> {
     match extend_struct {
         Extend::Path(base_file) => {
-            load_external_descriptor(parent_path, &base_file, true, false, RelativeTo::Makefile)
+            load_external_descriptor(parent_path, base_file, true, false, RelativeTo::Makefile)
         }
         Extend::Options(extend_options) => {
             let force = !extend_options.optional.unwrap_or(false);
@@ -273,7 +256,7 @@ fn load_descriptor_extended_makefiles(
                 _ => {
                     warn!(
                         "Unknown relative-to value: {}, defaulting to makefile",
-                        &relative_to_str
+                        relative_to_str
                     );
                     RelativeTo::Makefile
                 }
@@ -302,7 +285,7 @@ fn load_descriptor_extended_makefiles(
 /// Ensure the Makefile's min_version, if present, is older than cargo-make's
 /// currently running version.
 fn check_makefile_min_version(external_descriptor: &str) -> Result<(), CargoMakeError> {
-    let value: toml::Value = match toml::from_str(&external_descriptor) {
+    let value: toml::Value = match toml::from_str(external_descriptor) {
         Ok(value) => value,
         // If there's an error parsing the file, let the caller function figure
         // it out
@@ -315,7 +298,7 @@ fn check_makefile_min_version(external_descriptor: &str) -> Result<(), CargoMake
         .and_then(|min_ver| min_ver.as_str());
 
     if let Some(ref min_version) = min_version {
-        if version::is_newer_found(&min_version) {
+        if version::is_newer_found(min_version) {
             return Err(CargoMakeError::VersionTooOld(min_version.to_string()));
         }
     }
@@ -332,14 +315,14 @@ fn load_external_descriptor(
 ) -> Result<ExternalConfig, CargoMakeError> {
     debug!(
         "Loading tasks from file: {} base directory: {}, relative to: {:#?}",
-        &file_name, &base_path, &relative_to,
+        file_name, base_path, relative_to,
     );
 
     let descriptor_dir = match relative_to {
         RelativeTo::Makefile => base_path.to_string(),
         RelativeTo::GitRoot => {
             let git_root = environment::find_git_root(&PathBuf::from(base_path));
-            debug!("git root: {:#?}", &git_root);
+            debug!("git root: {:#?}", git_root);
             match git_root {
                 Some(git_root_dir) => git_root_dir.clone(),
                 None => base_path.to_string(),
@@ -347,7 +330,7 @@ fn load_external_descriptor(
         }
         RelativeTo::CrateRoot => {
             let project_root = environment::get_project_root_for_path(&PathBuf::from(base_path));
-            debug!("project root: {:#?}", &project_root);
+            debug!("project root: {:#?}", project_root);
             match project_root {
                 Some(crate_dir) => crate_dir.clone(),
                 None => base_path.to_string(),
@@ -356,12 +339,12 @@ fn load_external_descriptor(
         RelativeTo::WorkspaceRoot => {
             let base_path_buf = PathBuf::from(base_path);
             let project_root = environment::get_project_root_for_path(&base_path_buf);
-            debug!("project root: {:#?}", &project_root);
+            debug!("project root: {:#?}", project_root);
             match project_root {
                 Some(crate_dir) => {
                     let crate_parent_path = PathBuf::from(&crate_dir).join("..");
                     let workspace_root = environment::get_project_root_for_path(&crate_parent_path);
-                    debug!("workspace root: {:#?}", &workspace_root);
+                    debug!("workspace root: {:#?}", workspace_root);
                     match workspace_root {
                         Some(workspace_dir) => workspace_dir.clone(),
                         None => crate_dir.clone(),
@@ -387,7 +370,7 @@ fn load_external_descriptor(
 
         let mut file_config =
             descriptor_deserializer::load_external_config(&external_descriptor, &file_path_string)?;
-        debug!("Loaded external config: {:#?}", &file_config);
+        debug!("Loaded external config: {:#?}", file_config);
 
         file_config = add_file_location_info(file_config, &absolute_file_path);
 
@@ -401,20 +384,20 @@ fn load_external_descriptor(
                     .unwrap_or(&parent_path_buf)
                     .to_str()
                     .unwrap_or(".");
-                debug!("External config parent path: {}", &parent_path);
+                debug!("External config parent path: {}", parent_path);
 
                 let base_file_config =
-                    load_descriptor_extended_makefiles(&parent_path, extend_struct)?;
+                    load_descriptor_extended_makefiles(parent_path, extend_struct)?;
 
                 merge_external_configs(file_config.clone(), base_file_config)
             }
             None => Ok(file_config),
         }
     } else if force {
-        error!("Descriptor file: {:#?} not found.", &file_path);
+        error!("Descriptor file: {:#?} not found.", file_path);
         Err(CargoMakeError::NotFound(format!(
             "Descriptor file: {:#?} not found.",
-            &file_path
+            file_path
         )))
     } else {
         debug!("External file not found or is not a file, skipping.");
@@ -436,16 +419,16 @@ pub(crate) fn load_internal_descriptors(
         makefiles::BASE
     };
 
-    let mut base_config = descriptor_deserializer::load_config(&base_descriptor, false)?;
-    debug!("Loaded base config: {:#?}", &base_config);
+    let mut base_config = descriptor_deserializer::load_config(base_descriptor, false)?;
+    debug!("Loaded base config: {:#?}", base_config);
 
     if experimental {
         debug!("Loading experimental tasks.");
         let experimental_descriptor = makefiles::BETA;
 
         let experimental_config =
-            descriptor_deserializer::load_config(&experimental_descriptor, false)?;
-        debug!("Loaded experimental config: {:#?}", &experimental_config);
+            descriptor_deserializer::load_config(experimental_descriptor, false)?;
+        debug!("Loaded experimental config: {:#?}", experimental_config);
 
         let mut base_tasks = base_config.tasks;
         let mut experimental_tasks = experimental_config.tasks;
@@ -458,21 +441,15 @@ pub(crate) fn load_internal_descriptors(
     envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE", "");
     envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE_PREFIX", "");
 
-    match modify_config {
-        Some(props) => {
-            base_config.apply(&props);
+    if let Some(props) = modify_config {
+        base_config.apply(&props);
 
-            match props.namespace {
-                Some(ref namespace) => {
-                    let prefix = props.get_namespace_prefix();
+        if let Some(ref namespace) = props.namespace {
+            let prefix = props.get_namespace_prefix();
 
-                    envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE", &namespace);
-                    envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE_PREFIX", &prefix);
-                }
-                None => (),
-            };
-        }
-        None => (),
+            envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE", namespace);
+            envmnt::set("CARGO_MAKE_CORE_TASK_NAMESPACE_PREFIX", &prefix);
+        };
     };
 
     Ok(base_config)
@@ -490,30 +467,24 @@ fn merge_base_config_and_external_config(
     };
     let mut base_tasks = base_config.tasks;
 
-    let env_files = match external_config.env_files {
-        Some(env_files) => env_files,
-        None => vec![],
-    };
+    let env_files = external_config.env_files.unwrap_or_default();
 
-    let env_scripts = match external_config.env_scripts {
-        Some(env_scripts) => env_scripts,
-        None => vec![],
-    };
+    let env_scripts = external_config.env_scripts.unwrap_or_default();
 
-    let mut external_env = match external_config.env {
+    let external_env = match external_config.env {
         Some(env) => env,
         None => IndexMap::new(),
     };
-    let mut base_env = base_config.env;
+    let base_env = base_config.env;
 
     // merge env
-    let mut all_env = merge_env(&mut base_env, &mut external_env)?;
+    let mut all_env = merge_env(&base_env, &external_env)?;
     all_env = match env_map {
         Some(values) => {
             let mut cli_env = IndexMap::new();
 
             for env_pair in &values {
-                debug!("Checking env pair: {}", &env_pair);
+                debug!("Checking env pair: {}", env_pair);
                 let env_parts: Option<(&str, &str)> = split_once(env_pair, '=');
 
                 if let Some((key, value)) = env_parts {
@@ -538,7 +509,7 @@ fn merge_base_config_and_external_config(
     let all_tasks = merge_tasks(&mut base_tasks, &mut external_tasks, late_merge);
 
     let mut config_section = base_config.config.clone();
-    config_section.extend(&mut external_config.config.unwrap_or(ConfigSection::new()));
+    config_section.extend(&mut external_config.config.unwrap_or_default());
 
     let plugins = merge_plugins_config(base_config.plugins, external_config.plugins);
 
@@ -555,9 +526,8 @@ fn merge_base_config_and_external_config(
 }
 
 fn split_once(value: &str, delimiter: char) -> Option<(&str, &str)> {
-    let mut parts = value.splitn(2, delimiter);
-    let part1 = parts.next()?;
-    let part2 = parts.next()?;
+    let (part1, part2) = value.split_once(delimiter)?;
+
     Some((part1, part2))
 }
 
@@ -614,7 +584,7 @@ fn load_descriptors(
     let config =
         merge_base_config_and_external_config(default_config, external_config, env_map, false)?;
 
-    debug!("Loaded merged config: {:#?}", &config);
+    debug!("Loaded merged config: {:#?}", config);
 
     Ok(config)
 }
@@ -626,10 +596,10 @@ fn load_cargo_aliases(config: &mut Config) -> Result<(), CargoMakeError> {
             for (name, task) in alias_tasks {
                 match config.tasks.get(&name) {
                     None => {
-                        debug!("Creating cargo alias task: {}", &name);
+                        debug!("Creating cargo alias task: {}", name);
                         config.tasks.insert(name, task);
                     }
-                    Some(_) => debug!("Ignoring cargo alias task: {}", &name),
+                    Some(_) => debug!("Ignoring cargo alias task: {}", name),
                 }
             }
         }
@@ -651,7 +621,7 @@ pub fn load(
     experimental: bool,
 ) -> Result<Config, CargoMakeError> {
     // load extended descriptor only
-    let mut config = load_descriptors(&file_name, force, env_map.clone(), false, false, None)?;
+    let mut config = load_descriptors(file_name, force, env_map.clone(), false, false, None)?;
 
     // need to load core tasks as well
     if !config.config.skip_core_tasks.unwrap_or(false) {
@@ -662,7 +632,7 @@ pub fn load(
                 if modify_config.is_modifications_defined() {
                     // reload everything with core modifications
                     config = load_descriptors(
-                        &file_name,
+                        file_name,
                         force,
                         env_map.clone(),
                         true,

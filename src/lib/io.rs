@@ -24,7 +24,7 @@ pub(crate) fn create_text_file(text: &str, extension: &str) -> Result<String, Ca
     match fsio::file::write_text_file(&file_path, text) {
         Ok(_) => Ok(file_path),
         Err(error) => {
-            error!("Unable to create file: {} {:#?}", &file_path, &error);
+            error!("Unable to create file: {} {:#?}", file_path, error);
             Err(error.into())
         }
     }
@@ -39,7 +39,7 @@ pub(crate) fn create_file(
     match modify_file(&file_path, write_content, false) {
         Ok(_) => Ok(file_path),
         Err(error) => {
-            error!("Unable to write to file: {} {:#?}", &file_path, &error);
+            error!("Unable to write to file: {} {:#?}", file_path, error);
             Err(error.into())
         }
     }
@@ -47,20 +47,17 @@ pub(crate) fn create_file(
 
 pub(crate) fn delete_file(file: &str) {
     match fsio::file::delete(file) {
-        Ok(_) => debug!("File deleted: {}", &file),
-        Err(error) => debug!("Unable to delete file: {} {:#?}", &file, error),
+        Ok(_) => debug!("File deleted: {}", file),
+        Err(error) => debug!("Unable to delete file: {} {:#?}", file, error),
     }
 }
 
 pub(crate) fn write_text_file(file_path: &str, text: &str) -> bool {
-    match fsio::file::write_text_file(file_path, text) {
-        Ok(_) => true,
-        Err(_) => false,
-    }
+    fsio::file::write_text_file(file_path, text).is_ok()
 }
 
 pub(crate) fn read_text_file(file_path: &PathBuf) -> Result<String, CargoMakeError> {
-    debug!("Opening file: {:#?}", &file_path);
+    debug!("Opening file: {:#?}", file_path);
 
     Ok(fsio::file::read_text_file(file_path)?)
 }
@@ -121,7 +118,7 @@ pub(crate) fn get_path_list(
                     {
                         match entry {
                             Ok(path) => {
-                                let mut value_string: String = FromPath::from_path(&path.path());
+                                let mut value_string: String = FromPath::from_path(path.path());
                                 value_string = value_string.replace("\\", "/");
                                 included_paths.insert(value_string);
                             }
@@ -132,7 +129,7 @@ pub(crate) fn get_path_list(
                         }
                     }
                 }
-                _ => error!("Unsupported ignore type: {}", &ignore_type_value),
+                _ => error!("Unsupported ignore type: {}", ignore_type_value),
             };
 
             if included_paths.is_empty() {

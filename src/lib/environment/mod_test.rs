@@ -809,7 +809,7 @@ fn set_env_files_for_config_files() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -828,7 +828,7 @@ fn set_env_files_for_config_files() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -838,7 +838,7 @@ fn set_env_files_for_config_base_directory() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -862,7 +862,7 @@ fn set_env_files_for_config_base_directory() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -872,7 +872,7 @@ fn set_env_files_for_config_profile() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -903,7 +903,7 @@ fn set_env_files_for_config_profile() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -913,7 +913,7 @@ fn set_env_files_for_config_profile_inverse() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -944,7 +944,7 @@ fn set_env_files_for_config_profile_inverse() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -954,7 +954,7 @@ fn set_env_files_for_config_additional_profiles() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 
     assert!(!envmnt::exists("CARGO_MAKE_ENV_FILE_TEST1"));
@@ -985,7 +985,7 @@ fn set_env_files_for_config_additional_profiles() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -995,7 +995,7 @@ fn initialize_env_all() {
     let mut env_data = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env_data.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());
     for (key, _) in env_data.clone().iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
     envmnt::remove("initialize_env_all_test");
 
@@ -1043,7 +1043,7 @@ fn initialize_env_all() {
     assert!(envmnt::exists("CARGO_MAKE_ENV_FILE_PROFILE_TEST1"));
 
     for (key, _) in env_data.iter() {
-        envmnt::remove(&key);
+        envmnt::remove(key);
     }
 }
 
@@ -1580,22 +1580,19 @@ fn setup_env_for_git_repo_with_values() {
 
     let git_info = setup_env_for_git_repo();
 
-    if git_info.current_branch.is_some() {
+    if let Some(current_branch) = git_info.current_branch {
         assert_eq!(
             envmnt::get_or_panic("CARGO_MAKE_GIT_BRANCH"),
-            git_info.current_branch.unwrap()
+            current_branch
         );
     }
-    if git_info.user_name.is_some() {
-        assert_eq!(
-            envmnt::get_or_panic("CARGO_MAKE_GIT_USER_NAME"),
-            git_info.user_name.unwrap()
-        );
+    if let Some(user_name) = git_info.user_name {
+        assert_eq!(envmnt::get_or_panic("CARGO_MAKE_GIT_USER_NAME"), user_name);
     }
-    if git_info.user_email.is_some() {
+    if let Some(user_email) = git_info.user_email {
         assert_eq!(
             envmnt::get_or_panic("CARGO_MAKE_GIT_USER_EMAIL"),
-            git_info.user_email.unwrap()
+            user_email
         );
     }
 }

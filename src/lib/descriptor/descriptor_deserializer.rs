@@ -51,7 +51,7 @@ pub(crate) fn load_external_config(
     let deserializer = match toml::de::Deserializer::parse(descriptor_string) {
         Ok(deserializer) => deserializer,
         Err(error) => {
-            error!("Unable to parse external file: {:#?}, {}", &file, error);
+            error!("Unable to parse external file: {:#?}, {}", file, error);
             return Err(CargoMakeError::ParseFileFailed(
                 String::from(file),
                 error.to_string(),
@@ -64,11 +64,11 @@ pub(crate) fn load_external_config(
     }) {
         Ok(value) => Ok(value),
         Err(error) => {
-            error!("Unable to parse external file: {:#?}, {}", &file, error);
-            return Err(CargoMakeError::ParseFileFailed(
+            error!("Unable to parse external file: {:#?}, {}", file, error);
+            Err(CargoMakeError::ParseFileFailed(
                 String::from(file),
                 error.to_string(),
-            ));
+            ))
         }
     }
 }

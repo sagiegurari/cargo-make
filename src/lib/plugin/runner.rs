@@ -51,10 +51,10 @@ fn get_plugin(config: &Config, plugin_name: &str) -> Option<(String, Plugin)> {
                 None => plugin_name.to_string(),
             };
 
-            match plugins_config.plugins.get(&normalized_plugin_name) {
-                Some(plugin) => Some((normalized_plugin_name, plugin.clone())),
-                None => None,
-            }
+            plugins_config
+                .plugins
+                .get(&normalized_plugin_name)
+                .map(|plugin| (normalized_plugin_name, plugin.clone()))
         }
         None => None,
     }
@@ -69,7 +69,7 @@ fn run_plugin(
 ) {
     debug!(
         "Running Task: {} via plugin: {} script:\n{}",
-        &step.name, &impl_plugin_name, &plugin.script
+        step.name, impl_plugin_name, plugin.script
     );
 
     let cli_arguments = match flow_info.cli_arguments.clone() {
@@ -280,10 +280,7 @@ pub(crate) fn run_task(
     } else {
         let plugin_name_option = match flow_state.borrow().forced_plugin {
             Some(ref value) => Some(value.clone()),
-            None => match step.config.plugin {
-                Some(ref value) => Some(value.clone()),
-                None => None,
-            },
+            None => step.config.plugin.clone(),
         };
 
         match plugin_name_option {
@@ -291,7 +288,7 @@ pub(crate) fn run_task(
                 Some((normalized_plugin_name, plugin)) => {
                     debug!(
                         "Running Task: {} via plugin: {}",
-                        &step.name, &normalized_plugin_name
+                        step.name, normalized_plugin_name
                     );
 
                     run_plugin(flow_info, flow_state, step, plugin, normalized_plugin_name);
@@ -301,7 +298,7 @@ pub(crate) fn run_task(
                 None => {
                     error!(
                         "Invalid task: {}, unknown plugin: {}",
-                        &step.name, plugin_name
+                        step.name, plugin_name
                     );
                     false
                 }

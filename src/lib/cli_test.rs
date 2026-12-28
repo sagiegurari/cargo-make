@@ -211,7 +211,7 @@ fn run_cwd_with_file() {
     let global_config = GlobalConfig::new();
 
     let directory = Path::new("./examples");
-    assert!(env::set_current_dir(&directory).is_ok());
+    assert!(env::set_current_dir(directory).is_ok());
 
     run(
         &CliArgs {
@@ -337,7 +337,7 @@ fn run_cwd_go_to_project_root_child_dir() {
     global_config.search_project_root = Some(true);
 
     let directory = Path::new("./examples");
-    assert!(env::set_current_dir(&directory).is_ok());
+    assert!(env::set_current_dir(directory).is_ok());
 
     run(
         &CliArgs {
@@ -381,7 +381,7 @@ fn run_cwd_task_not_found() {
     let global_config = GlobalConfig::new();
 
     let directory = Path::new("./examples");
-    assert!(env::set_current_dir(&directory).is_ok());
+    assert!(env::set_current_dir(directory).is_ok());
 
     run(
         &CliArgs {
@@ -423,14 +423,14 @@ fn run_bad_subcommand() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec!["bad"]),
         create_cli(&global_config, cliparser::types::CliSpec::new(), true),
     );
 
     assert_eq!(
-        format!("{:?}", &cli_args.err().unwrap()),
+        format!("{:?}", cli_args.err().unwrap()),
         "ParserError { error: InvalidCommandLine(\"Command does not match spec, command line: [\\\"bad\\\"]\") }"
     );
 
@@ -443,7 +443,7 @@ fn run_valid() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -473,7 +473,7 @@ fn run_with_global_config() {
     global_config.disable_color = Some(true);
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec!["cargo", "make"]),
         create_cli(&global_config, CliSpec::new(), true),
@@ -489,7 +489,7 @@ fn run_log_level_override() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -515,7 +515,7 @@ fn run_set_env_values() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -552,7 +552,7 @@ fn run_set_env_via_file() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -583,7 +583,7 @@ fn run_set_env_both() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -626,7 +626,7 @@ fn run_print_only() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -656,7 +656,7 @@ fn run_diff_steps() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -683,7 +683,7 @@ fn run_protected_flow_example() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -703,7 +703,7 @@ fn run_no_task_args() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -727,7 +727,7 @@ fn run_set_task_args() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo",
@@ -757,7 +757,7 @@ fn run_set_task_var_args() {
     let global_config = GlobalConfig::new();
     let cli_args = cli_parser::parse_args(
         &global_config,
-        &"make".to_string(),
+        "make",
         true,
         Some(vec![
             "cargo", "make", "empty", "abc", "-p", "foo/bar/", "def",
