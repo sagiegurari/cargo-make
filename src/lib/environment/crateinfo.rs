@@ -400,6 +400,7 @@ fn search_workspace_root_via_metadata() -> Option<String> {
     debug!("Getting cargo metadata.");
 
     MetadataCommand::new()
+        .no_deps()
         .exec()
         .map(|metadata| metadata.workspace_root.to_string())
         .map_err(|err| debug!("Unable to extract cargo metadata, error: {:#?}", err))

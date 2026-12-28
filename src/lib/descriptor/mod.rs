@@ -156,6 +156,7 @@ fn run_load_script(external_config: &ExternalConfig) -> Result<bool, CargoMakeEr
                 Some(ref script) => {
                     debug!("Load script found.");
 
+                    environment::resolve_workspace_cwd_for_load_script();
                     scriptengine::invoke_script_pre_flow(script, None, None, None, true, &vec![])?;
 
                     Ok(true)
