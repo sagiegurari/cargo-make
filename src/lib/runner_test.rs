@@ -966,10 +966,10 @@ fn run_task_failed_condition_script_doesnt_change_env() {
 #[test]
 #[ignore]
 fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
-    let dummy_path = "dummy/path";
-
     // Create temporary directory to store outputs of condition script and script
     let output_dir = tempdir().unwrap();
+    // rust-script --base-path must be an existing path on windows
+    let dummy_path = output_dir.path().to_str().unwrap().to_string();
     let condition_script_output_file = output_dir.path().join("condition-script-output.txt");
     let script_output_file = output_dir.path().join("script-output.txt");
 
@@ -1007,7 +1007,7 @@ fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
                 force: None,
             })),
             condition_script_runner_args: Some(
-                ["--base-path", &dummy_path]
+                ["--base-path", dummy_path.as_str()]
                     .iter()
                     .map(ToString::to_string)
                     .collect(),
@@ -1022,7 +1022,7 @@ std::fs::write(r#"{}"#, base_path)?
                 condition_script_output_file.to_str().unwrap()
             ))),
             script_runner_args: Some(
-                ["--base-path", &dummy_path]
+                ["--base-path", dummy_path.as_str()]
                     .iter()
                     .map(ToString::to_string)
                     .collect(),

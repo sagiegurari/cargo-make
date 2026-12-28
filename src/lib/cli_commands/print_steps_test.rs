@@ -131,7 +131,7 @@ fn print_short_description_valid() {
 fn print_skip_init_end_tasks() {
     // Use a unique string, so that we are certain it shouldn't appear in the output.
     let init_task_name = "init_5ec3_5b28_7b73_dcee";
-    let end_task_name = "end_3afa_4ede_b49a_1767";
+    let end_task_name = "end_3afa_4aaa_b49a_1767";
 
     let tasks = IndexMap::from([
         (init_task_name.to_string(), Task::new()),
