@@ -1709,6 +1709,7 @@ fn task_new() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.install_script.is_none());
     assert!(task.args.is_none());
     assert!(task.script.is_none());
@@ -1721,6 +1722,7 @@ fn task_new() {
     assert!(task.linux.is_none());
     assert!(task.windows.is_none());
     assert!(task.mac.is_none());
+    assert!(task.freebsd.is_none());
 }
 
 #[test]
@@ -1814,6 +1816,7 @@ fn task_extend_both_have_misc_data() {
         linux_alias: None,
         windows_alias: None,
         mac_alias: None,
+        freebsd_alias: None,
         install_crate_args: None,
         install_script: None,
         args: None,
@@ -1827,6 +1830,7 @@ fn task_extend_both_have_misc_data() {
         linux: None,
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     base.extend(&extended);
@@ -1855,6 +1859,7 @@ fn task_extend_both_have_misc_data() {
     assert!(base.linux_alias.is_none());
     assert!(base.windows_alias.is_none());
     assert!(base.mac_alias.is_none());
+    assert!(base.freebsd_alias.is_none());
     assert!(base.install_crate_args.is_none());
     assert!(base.install_script.is_none());
     assert!(base.script_runner.is_none());
@@ -1868,6 +1873,7 @@ fn task_extend_both_have_misc_data() {
     assert!(base.linux.is_none());
     assert!(base.windows.is_none());
     assert!(base.mac.is_none());
+    assert!(base.freebsd.is_none());
 
     assert_eq!(get_script_vec(&base).len(), 2);
     assert_eq!(
@@ -1916,6 +1922,7 @@ fn task_extend_extended_have_all_fields() {
         linux_alias: None,
         windows_alias: None,
         mac_alias: None,
+        freebsd_alias: None,
         install_crate_args: None,
         install_script: None,
         args: None,
@@ -1929,6 +1936,7 @@ fn task_extend_extended_have_all_fields() {
         linux: None,
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let mut env = IndexMap::new();
@@ -1977,6 +1985,7 @@ fn task_extend_extended_have_all_fields() {
         linux_alias: Some("linux".to_string()),
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
+        freebsd_alias: Some("freebsd".to_string()),
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2143,6 +2152,56 @@ fn task_extend_extended_have_all_fields() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        freebsd: Some(PlatformOverrideTask {
+            clear: None,
+            install_crate: Some(InstallCrate::Value("my crate2".to_string())),
+            install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
+            command: Some("test2".to_string()),
+            disabled: Some(true),
+            private: Some(false),
+            deprecated: Some(DeprecationInfo::Boolean(false)),
+            extend: Some("extended".to_string()),
+            plugin: Some("plugin".to_string()),
+            watch: Some(TaskWatchOptions::Boolean(false)),
+            condition: Some(TaskCondition {
+                condition_type: None,
+                fail_message: None,
+                profiles: Some(vec!["development".to_string()]),
+                os: Some(vec!["os1".to_string(), "os2".to_string()]),
+                platforms: Some(vec!["linux".to_string(), "mac".to_string()]),
+                channels: Some(vec!["nightly".to_string(), "stable".to_string()]),
+                env_set: None,
+                env_not_set: None,
+                env_true: None,
+                env_false: None,
+                env: None,
+                env_contains: None,
+                rust_version: None,
+                files_exist: None,
+                files_not_exist: None,
+                files_modified: None,
+            }),
+            condition_script: Some(ConditionScriptValue::Text(vec!["exit 0".to_string()])),
+            condition_script_runner_args: Some(vec!["csr_a1".to_string(), "csr_a2".to_string()]),
+            ignore_errors: Some(true),
+            force: Some(true),
+            env_files: Some(vec![EnvFile::Path("extended".to_string())]),
+            env: Some(env.clone()),
+            cwd: Some("cwd".to_string()),
+            install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
+            args: Some(vec!["a1".to_string(), "a2".to_string()]),
+            script: Some(ScriptValue::Text(vec![
+                "1".to_string(),
+                "2".to_string(),
+                "3".to_string(),
+            ])),
+            script_runner: Some("sh3".to_string()),
+            script_runner_args: Some(vec!["sr_a1".to_string(), "sr_a2".to_string()]),
+            script_extension: Some("ext3".to_string()),
+            run_task: Some(RunTaskInfo::Name("task3".to_string())),
+            dependencies: Some(vec!["A".into()]),
+            toolchain: Some("toolchain".into()),
+        }),
     };
 
     base.extend(&extended);
@@ -2172,6 +2231,7 @@ fn task_extend_extended_have_all_fields() {
     assert!(base.linux_alias.is_some());
     assert!(base.windows_alias.is_some());
     assert!(base.mac_alias.is_some());
+    assert!(base.freebsd_alias.is_some());
     assert!(base.install_script.is_some());
     assert!(base.args.is_some());
     assert!(base.script.is_some());
@@ -2216,6 +2276,7 @@ fn task_extend_extended_have_all_fields() {
     assert_eq!(base.linux_alias.unwrap(), "linux");
     assert_eq!(base.windows_alias.unwrap(), "windows");
     assert_eq!(base.mac_alias.unwrap(), "mac");
+    assert_eq!(base.freebsd_alias.unwrap(), "freebsd");
     assert_eq!(get_script_as_vec(base.install_script).len(), 2);
     assert_eq!(base.args.unwrap().len(), 2);
     assert_eq!(base.script_runner.unwrap(), "sh2");
@@ -2285,6 +2346,7 @@ fn task_extend_clear_with_no_data() {
         linux_alias: Some("linux".to_string()),
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
+        freebsd_alias: Some("freebsd".to_string()),
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2451,6 +2513,56 @@ fn task_extend_clear_with_no_data() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        freebsd: Some(PlatformOverrideTask {
+            clear: None,
+            install_crate: Some(InstallCrate::Value("my crate2".to_string())),
+            install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
+            command: Some("test2".to_string()),
+            disabled: Some(true),
+            private: Some(false),
+            deprecated: Some(DeprecationInfo::Boolean(true)),
+            extend: Some("base".to_string()),
+            plugin: Some("base".to_string()),
+            watch: Some(TaskWatchOptions::Boolean(false)),
+            condition: Some(TaskCondition {
+                condition_type: None,
+                fail_message: None,
+                profiles: Some(vec!["development".to_string()]),
+                os: Some(vec!["os1".to_string(), "os2".to_string()]),
+                platforms: Some(vec!["linux".to_string(), "mac".to_string()]),
+                channels: Some(vec!["nightly".to_string(), "stable".to_string()]),
+                env_set: None,
+                env_not_set: None,
+                env_true: None,
+                env_false: None,
+                env: None,
+                env_contains: None,
+                rust_version: None,
+                files_exist: None,
+                files_not_exist: None,
+                files_modified: None,
+            }),
+            condition_script: Some(ConditionScriptValue::Text(vec!["exit 0".to_string()])),
+            condition_script_runner_args: Some(vec!["csr_a1".to_string(), "csr_a2".to_string()]),
+            ignore_errors: Some(true),
+            force: Some(true),
+            env_files: Some(vec![]),
+            env: Some(env.clone()),
+            cwd: Some("cwd".to_string()),
+            install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
+            args: Some(vec!["a1".to_string(), "a2".to_string()]),
+            script: Some(ScriptValue::Text(vec![
+                "1".to_string(),
+                "2".to_string(),
+                "3".to_string(),
+            ])),
+            script_runner: Some("sh3".to_string()),
+            script_runner_args: Some(vec!["sr_a1".to_string(), "sr_a2".to_string()]),
+            script_extension: Some("ext3".to_string()),
+            run_task: Some(RunTaskInfo::Name("task3".to_string())),
+            dependencies: Some(vec!["A".into()]),
+            toolchain: Some("toolchain".into()),
+        }),
     };
 
     let mut extended = Task::new();
@@ -2482,6 +2594,7 @@ fn task_extend_clear_with_no_data() {
     assert!(base.linux_alias.is_none());
     assert!(base.windows_alias.is_none());
     assert!(base.mac_alias.is_none());
+    assert!(base.freebsd_alias.is_none());
     assert!(base.install_crate_args.is_none());
     assert!(base.install_script.is_none());
     assert!(base.script_runner.is_none());
@@ -2546,6 +2659,7 @@ fn task_extend_clear_with_all_data() {
         linux_alias: Some("linux".to_string()),
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
+        freebsd_alias: Some("freebsd".to_string()),
         install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
         args: Some(vec!["a1".to_string(), "a2".to_string()]),
         script: Some(ScriptValue::Text(vec![
@@ -2712,6 +2826,56 @@ fn task_extend_clear_with_all_data() {
             dependencies: Some(vec!["A".into()]),
             toolchain: Some("toolchain".into()),
         }),
+        freebsd: Some(PlatformOverrideTask {
+            clear: None,
+            install_crate: Some(InstallCrate::Value("my crate2".to_string())),
+            install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
+            command: Some("test2".to_string()),
+            disabled: Some(true),
+            private: Some(false),
+            deprecated: Some(DeprecationInfo::Boolean(true)),
+            extend: Some("base".to_string()),
+            plugin: Some("plugin".to_string()),
+            watch: Some(TaskWatchOptions::Boolean(false)),
+            condition: Some(TaskCondition {
+                condition_type: None,
+                fail_message: None,
+                profiles: Some(vec!["development".to_string()]),
+                os: Some(vec!["os1".to_string(), "os2".to_string()]),
+                platforms: Some(vec!["linux".to_string(), "mac".to_string()]),
+                channels: Some(vec!["nightly".to_string(), "stable".to_string()]),
+                env_set: None,
+                env_not_set: None,
+                env_true: None,
+                env_false: None,
+                env: None,
+                env_contains: None,
+                rust_version: None,
+                files_exist: None,
+                files_not_exist: None,
+                files_modified: None,
+            }),
+            condition_script: Some(ConditionScriptValue::Text(vec!["exit 0".to_string()])),
+            condition_script_runner_args: Some(vec!["csr_a1".to_string(), "csr_a2".to_string()]),
+            ignore_errors: Some(true),
+            force: Some(true),
+            env_files: Some(vec![]),
+            env: Some(env.clone()),
+            cwd: Some("cwd".to_string()),
+            install_script: Some(ScriptValue::Text(vec!["i1".to_string(), "i2".to_string()])),
+            args: Some(vec!["a1".to_string(), "a2".to_string()]),
+            script: Some(ScriptValue::Text(vec![
+                "1".to_string(),
+                "2".to_string(),
+                "3".to_string(),
+            ])),
+            script_runner: Some("sh3".to_string()),
+            script_runner_args: Some(vec!["sr_a1".to_string(), "sr_a2".to_string()]),
+            script_extension: Some("ext3".to_string()),
+            run_task: Some(RunTaskInfo::Name("task3".to_string())),
+            dependencies: Some(vec!["A".into()]),
+            toolchain: Some("toolchain".into()),
+        }),
     };
 
     base.extend(&extended);
@@ -2740,6 +2904,7 @@ fn task_extend_clear_with_all_data() {
     assert!(base.linux_alias.is_some());
     assert!(base.windows_alias.is_some());
     assert!(base.mac_alias.is_some());
+    assert!(base.freebsd_alias.is_some());
     assert!(base.install_crate_args.is_some());
     assert!(base.install_script.is_some());
     assert!(base.script_runner.is_some());
@@ -2779,12 +2944,15 @@ fn task_get_alias_platform_defined() {
     task.linux_alias = Some("linux".to_string());
     task.windows_alias = Some("windows".to_string());
     task.mac_alias = Some("mac".to_string());
+    task.freebsd_alias = Some("freebsd".to_string());
 
     let alias = task.get_alias();
     if cfg!(windows) {
         assert_eq!(alias.unwrap(), "windows");
     } else if cfg!(target_os = "macos") || cfg!(target_os = "ios") {
         assert_eq!(alias.unwrap(), "mac");
+    } else if cfg!(target_os = "freebsd") {
+        assert_eq!(alias.unwrap(), "freebsd");
     } else {
         assert_eq!(alias.unwrap(), "linux");
     };
@@ -2798,6 +2966,7 @@ fn task_get_normalized_task_undefined() {
         linux_alias: Some("linux".to_string()),
         windows_alias: Some("windows".to_string()),
         mac_alias: Some("mac".to_string()),
+        freebsd_alias: Some("freebsd".to_string()),
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: None,
         command: Some("command".to_string()),
@@ -2834,6 +3003,7 @@ fn task_get_normalized_task_undefined() {
         linux: None,
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -2859,6 +3029,7 @@ fn task_get_normalized_task_undefined() {
     assert!(normalized_task.linux_alias.is_some());
     assert!(normalized_task.windows_alias.is_some());
     assert!(normalized_task.mac_alias.is_some());
+    assert!(normalized_task.freebsd_alias.is_some());
     assert!(normalized_task.install_script.is_some());
     assert!(normalized_task.args.is_some());
     assert!(normalized_task.script.is_some());
@@ -2903,6 +3074,7 @@ fn task_get_normalized_task_undefined() {
     assert_eq!(normalized_task.linux_alias.unwrap(), "linux");
     assert_eq!(normalized_task.windows_alias.unwrap(), "windows");
     assert_eq!(normalized_task.mac_alias.unwrap(), "mac");
+    assert_eq!(normalized_task.freebsd_alias.unwrap(), "freebsd");
     assert_eq!(get_script_as_vec(normalized_task.install_script).len(), 3);
     assert_eq!(normalized_task.args.unwrap().len(), 2);
     assert_eq!(normalized_task.script_runner.unwrap(), "sh1");
@@ -2929,6 +3101,7 @@ fn task_get_normalized_task_with_override_no_clear() {
         linux_alias: Some("bad".to_string()),
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
+        freebsd_alias: Some("bad".to_string()),
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3046,6 +3219,7 @@ fn task_get_normalized_task_with_override_no_clear() {
         }),
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3075,6 +3249,7 @@ fn task_get_normalized_task_with_override_no_clear() {
     assert!(normalized_task.linux_alias.is_none());
     assert!(normalized_task.windows_alias.is_none());
     assert!(normalized_task.mac_alias.is_none());
+    assert!(normalized_task.freebsd_alias.is_none());
     assert!(normalized_task.install_script.is_some());
     assert!(normalized_task.args.is_some());
     assert!(normalized_task.script.is_some());
@@ -3155,6 +3330,7 @@ fn task_get_normalized_task_with_override_clear_false() {
         linux_alias: Some("bad".to_string()),
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
+        freebsd_alias: Some("bad".to_string()),
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3279,6 +3455,7 @@ fn task_get_normalized_task_with_override_clear_false() {
         }),
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3307,6 +3484,7 @@ fn task_get_normalized_task_with_override_clear_false() {
     assert!(normalized_task.linux_alias.is_none());
     assert!(normalized_task.windows_alias.is_none());
     assert!(normalized_task.mac_alias.is_none());
+    assert!(normalized_task.freebsd_alias.is_none());
     assert!(normalized_task.install_crate_args.is_some());
     assert!(normalized_task.install_script.is_some());
     assert!(normalized_task.args.is_some());
@@ -3385,6 +3563,7 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         linux_alias: Some("bad".to_string()),
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
+        freebsd_alias: Some("bad".to_string()),
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3467,6 +3646,7 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         }),
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3492,6 +3672,7 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
     assert!(normalized_task.linux_alias.is_none());
     assert!(normalized_task.windows_alias.is_none());
     assert!(normalized_task.mac_alias.is_none());
+    assert!(normalized_task.freebsd_alias.is_none());
     assert!(normalized_task.install_script.is_some());
     assert!(normalized_task.args.is_some());
     assert!(normalized_task.script.is_some());
@@ -3559,6 +3740,7 @@ fn task_get_normalized_task_with_override_clear_true() {
         linux_alias: Some("bad".to_string()),
         windows_alias: Some("bad".to_string()),
         mac_alias: Some("bad".to_string()),
+        freebsd_alias: Some("bad".to_string()),
         install_crate: Some(InstallCrate::Value("install_crate".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
         command: Some("command".to_string()),
@@ -3641,6 +3823,7 @@ fn task_get_normalized_task_with_override_clear_true() {
         }),
         windows: None,
         mac: None,
+        freebsd: None,
     };
 
     let normalized_task = task.get_normalized_task();
@@ -3667,6 +3850,7 @@ fn task_get_normalized_task_with_override_clear_true() {
     assert!(normalized_task.linux_alias.is_none());
     assert!(normalized_task.windows_alias.is_none());
     assert!(normalized_task.mac_alias.is_none());
+    assert!(normalized_task.freebsd_alias.is_none());
     assert!(normalized_task.install_script.is_none());
     assert!(normalized_task.args.is_none());
     assert!(normalized_task.script.is_none());
@@ -3913,6 +4097,7 @@ fn config_section_new() {
     assert!(config.linux_load_script.is_none());
     assert!(config.windows_load_script.is_none());
     assert!(config.mac_load_script.is_none());
+    assert!(config.freebsd_load_script.is_none());
 }
 
 #[test]
@@ -3952,6 +4137,10 @@ fn config_section_extend_all_values() {
         "mac".to_string(),
         "base_info".to_string(),
     ]));
+    base.freebsd_load_script = Some(ScriptValue::Text(vec![
+        "freebsd".to_string(),
+        "base_info".to_string(),
+    ]));
 
     extended.skip_core_tasks = Some(false);
     extended.modify_core_tasks = Some(ModifyConfig {
@@ -3980,6 +4169,7 @@ fn config_section_extend_all_values() {
     extended.linux_load_script = Some(ScriptValue::Text(vec!["extended_info".to_string()]));
     extended.windows_load_script = Some(ScriptValue::Text(vec!["extended_info".to_string()]));
     extended.mac_load_script = Some(ScriptValue::Text(vec!["extended_info".to_string()]));
+    extended.freebsd_load_script = Some(ScriptValue::Text(vec!["extended_info".to_string()]));
 
     base.extend(&mut extended);
 
@@ -4011,6 +4201,8 @@ fn config_section_extend_all_values() {
     assert_eq!(get_script_as_vec(base.linux_load_script).len(), 1);
     assert_eq!(get_script_as_vec(base.windows_load_script).len(), 1);
     assert_eq!(get_script_as_vec(base.mac_load_script).len(), 1);
+    println!("{:?}", base.freebsd_load_script);
+    assert_eq!(get_script_as_vec(base.freebsd_load_script).len(), 1);
 }
 
 #[test]
@@ -4054,6 +4246,11 @@ fn config_section_extend_no_values() {
         "base_info".to_string(),
     ]));
 
+    base.freebsd_load_script = Some(ScriptValue::Text(vec![
+        "freebsd".to_string(),
+        "base_info".to_string(),
+    ]));
+
     base.extend(&mut extended);
 
     assert!(base.skip_core_tasks.unwrap());
@@ -4084,6 +4281,7 @@ fn config_section_extend_no_values() {
     assert_eq!(get_script_as_vec(base.linux_load_script).len(), 2);
     assert_eq!(get_script_as_vec(base.windows_load_script).len(), 2);
     assert_eq!(get_script_as_vec(base.mac_load_script).len(), 2);
+    assert_eq!(get_script_as_vec(base.freebsd_load_script).len(), 2);
 }
 
 #[test]
@@ -4126,6 +4324,10 @@ fn config_section_extend_some_values() {
         "mac".to_string(),
         "base_info".to_string(),
     ]));
+    base.freebsd_load_script = Some(ScriptValue::Text(vec![
+        "freebsd".to_string(),
+        "base_info".to_string(),
+    ]));
 
     extended.skip_core_tasks = Some(false);
     extended.init_task = Some("extended_init".to_string());
@@ -4160,6 +4362,7 @@ fn config_section_extend_some_values() {
     assert_eq!(get_script_as_vec(base.linux_load_script).len(), 2);
     assert_eq!(get_script_as_vec(base.windows_load_script).len(), 2);
     assert_eq!(get_script_as_vec(base.mac_load_script).len(), 2);
+    assert_eq!(get_script_as_vec(base.freebsd_load_script).len(), 2);
 }
 
 #[test]
@@ -4185,6 +4388,7 @@ fn config_section_get_get_load_script_platform_some() {
     config.linux_load_script = Some(ScriptValue::Text(vec!["exit 0".to_string()]));
     config.windows_load_script = Some(ScriptValue::Text(vec!["exit 0".to_string()]));
     config.mac_load_script = Some(ScriptValue::Text(vec!["exit 0".to_string()]));
+    config.freebsd_load_script = Some(ScriptValue::Text(vec!["exit 0".to_string()]));
 
     let load_script = config.get_load_script();
     assert!(load_script.is_some());
@@ -4197,6 +4401,7 @@ fn config_section_get_get_load_script_all_defined() {
     config.linux_load_script = Some(ScriptValue::Text(vec!["linux".to_string()]));
     config.windows_load_script = Some(ScriptValue::Text(vec!["windows".to_string()]));
     config.mac_load_script = Some(ScriptValue::Text(vec!["mac".to_string()]));
+    config.freebsd_load_script = Some(ScriptValue::Text(vec!["freebsd".to_string()]));
 
     let load_script = config.get_load_script();
     assert!(load_script.is_some());
@@ -4241,6 +4446,7 @@ fn task_apply_task_empty_modify_empty() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4259,6 +4465,7 @@ fn task_apply_task_empty_modify_private() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4277,6 +4484,7 @@ fn task_apply_task_empty_modify_not_private() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4296,6 +4504,7 @@ fn task_apply_modify_empty() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4315,6 +4524,7 @@ fn task_apply_modify_private() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4334,6 +4544,7 @@ fn task_apply_modify_not_private() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4352,6 +4563,7 @@ fn task_apply_task_empty_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     assert!(task.run_task.is_none());
     assert!(task.dependencies.is_none());
 }
@@ -4368,6 +4580,7 @@ fn task_apply_no_run_task_modify_namespace() {
     task.linux_alias = Some("linux_alias".to_string());
     task.windows_alias = Some("windows_alias".to_string());
     task.mac_alias = Some("mac_alias".to_string());
+    task.freebsd_alias = Some("freebsd_alias".to_string());
     task.dependencies = Some(vec!["dep1".into(), "dep2".into()]);
 
     task.apply(&modify_config);
@@ -4377,6 +4590,7 @@ fn task_apply_no_run_task_modify_namespace() {
     assert_eq!(task.linux_alias.unwrap(), "default::linux_alias");
     assert_eq!(task.windows_alias.unwrap(), "default::windows_alias");
     assert_eq!(task.mac_alias.unwrap(), "default::mac_alias");
+    assert_eq!(task.freebsd_alias.unwrap(), "default::freebsd_alias");
     assert!(task.run_task.is_none());
 
     let expected: Vec<DependencyIdentifier> = vec!["default::dep1".into(), "default::dep2".into()];
@@ -4400,6 +4614,7 @@ fn task_apply_run_task_name_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     let run_task_name = match task.run_task.unwrap() {
         RunTaskInfo::Name(name) => name,
         _ => panic!("Invalid run task value."),
@@ -4430,6 +4645,7 @@ fn task_apply_run_task_details_single_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     let details = match task.run_task.unwrap() {
         RunTaskInfo::Details(ref mut details) => details.clone(),
         _ => panic!("Invalid run task value."),
@@ -4463,6 +4679,7 @@ fn task_apply_run_task_details_multiple_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     let details = match task.run_task.unwrap() {
         RunTaskInfo::Details(ref mut details) => details.clone(),
         _ => panic!("Invalid run task value."),
@@ -4502,6 +4719,7 @@ fn task_apply_run_task_routing_info_single_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     let routing_info = match task.run_task.unwrap() {
         RunTaskInfo::Routing(ref mut info) => info.pop(),
         _ => panic!("Invalid run task value."),
@@ -4538,6 +4756,7 @@ fn task_apply_run_task_routing_info_multiple_modify_namespace() {
     assert!(task.linux_alias.is_none());
     assert!(task.windows_alias.is_none());
     assert!(task.mac_alias.is_none());
+    assert!(task.freebsd_alias.is_none());
     let routing_info = match task.run_task.unwrap() {
         RunTaskInfo::Routing(ref mut info) => info.pop(),
         _ => panic!("Invalid run task value."),
