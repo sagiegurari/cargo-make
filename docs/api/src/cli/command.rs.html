@@ -102,7 +102,7 @@
 <a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_script_get_output(
 <a href=#103 id=103 data-nosnippet>103</a>    script_lines: <span class="kw-2">&amp;</span>[String],
 <a href=#104 id=104 data-nosnippet>104</a>    script_runner: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#105 id=105 data-nosnippet>105</a>    cli_arguments: <span class="kw-2">&amp;</span>Vec&lt;String&gt;,
+<a href=#105 id=105 data-nosnippet>105</a>    cli_arguments: <span class="kw-2">&amp;</span>[String],
 <a href=#106 id=106 data-nosnippet>106</a>    capture_output: bool,
 <a href=#107 id=107 data-nosnippet>107</a>    print_commands: <span class="prelude-ty">Option</span>&lt;bool&gt;,
 <a href=#108 id=108 data-nosnippet>108</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(i32, String, String), ScriptError&gt; {
@@ -136,7 +136,7 @@
 <a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_script_get_exit_code(
 <a href=#137 id=137 data-nosnippet>137</a>    script_lines: <span class="kw-2">&amp;</span>[String],
 <a href=#138 id=138 data-nosnippet>138</a>    script_runner: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#139 id=139 data-nosnippet>139</a>    cli_arguments: <span class="kw-2">&amp;</span>Vec&lt;String&gt;,
+<a href=#139 id=139 data-nosnippet>139</a>    cli_arguments: <span class="kw-2">&amp;</span>[String],
 <a href=#140 id=140 data-nosnippet>140</a>    validate: bool,
 <a href=#141 id=141 data-nosnippet>141</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i32, CargoMakeError&gt; {
 <a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">let </span>output = run_script_get_output(script_lines, script_runner, cli_arguments, <span class="bool-val">false</span>, <span class="prelude-val">None</span>);
@@ -174,7 +174,7 @@
 <a href=#174 id=174 data-nosnippet>174</a>
 <a href=#175 id=175 data-nosnippet>175</a>    command.stdin(Stdio::inherit());
 <a href=#176 id=176 data-nosnippet>176</a>
-<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">if </span>silent {
+<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">if </span>silent &amp;&amp; !envmnt::is(<span class="string">"CARGO_MAKE_COMMAND_FORCE_OUTPUT"</span>) {
 <a href=#178 id=178 data-nosnippet>178</a>        command.stdout(Stdio::null()).stderr(Stdio::null());
 <a href=#179 id=179 data-nosnippet>179</a>    } <span class="kw">else if </span>ctrl_c_handling {
 <a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">if </span>capture_output {

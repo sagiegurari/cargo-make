@@ -45,140 +45,146 @@
 <a href=#45 id=45 data-nosnippet>45</a>    <span class="attr">#[strum(to_string = <span class="string">"Task {0:#?} is {1}"</span>)]
 <a href=#46 id=46 data-nosnippet>46</a>    </span>TaskIs(String, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str) = <span class="number">110</span>,
 <a href=#47 id=47 data-nosnippet>47</a>
-<a href=#48 id=48 data-nosnippet>48</a>    <span class="attr">#[strum(to_string = <span class="string">"{0}"</span>)]
-<a href=#49 id=49 data-nosnippet>49</a>    </span>NotFound(String) = <span class="number">404</span>,
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="attr">#[strum(to_string = <span class="string">"Recursive extend detected at file: {0:#?}"</span>)]
+<a href=#49 id=49 data-nosnippet>49</a>    </span>RecursiveExtend(String) = <span class="number">111</span>,
 <a href=#50 id=50 data-nosnippet>50</a>
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="comment">// ************************
-<a href=#52 id=52 data-nosnippet>52</a>    // * Library level errors *
-<a href=#53 id=53 data-nosnippet>53</a>    // ************************
-<a href=#54 id=54 data-nosnippet>54</a>    </span><span class="attr">#[strum(to_string = <span class="string">"`std::io::Error` error. {error:?}"</span>)]
-<a href=#55 id=55 data-nosnippet>55</a>    </span>StdIoError { error: std::io::Error } = <span class="number">700</span>,
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="attr">#[strum(to_string = <span class="string">"Invalid configuration: {0}"</span>)]
+<a href=#52 id=52 data-nosnippet>52</a>    </span>InvalidConfig(String) = <span class="number">112</span>,
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="attr">#[strum(to_string = <span class="string">"{0}"</span>)]
+<a href=#55 id=55 data-nosnippet>55</a>    </span>NotFound(String) = <span class="number">404</span>,
 <a href=#56 id=56 data-nosnippet>56</a>
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="attr">#[strum(to_string = <span class="string">"`std::fmt::Error` error. {error:?}"</span>)]
-<a href=#58 id=58 data-nosnippet>58</a>    </span>StdFmtError { error: std::fmt::Error } = <span class="number">709</span>,
-<a href=#59 id=59 data-nosnippet>59</a>
-<a href=#60 id=60 data-nosnippet>60</a>    <span class="attr">#[strum(to_string = <span class="string">"{0:?}"</span>)]
-<a href=#61 id=61 data-nosnippet>61</a>    </span>ExitCode(std::process::ExitCode) = <span class="number">710</span>,
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="comment">// ************************
+<a href=#58 id=58 data-nosnippet>58</a>    // * Library level errors *
+<a href=#59 id=59 data-nosnippet>59</a>    // ************************
+<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="attr">#[strum(to_string = <span class="string">"`std::io::Error` error. {error:?}"</span>)]
+<a href=#61 id=61 data-nosnippet>61</a>    </span>StdIoError { error: std::io::Error } = <span class="number">700</span>,
 <a href=#62 id=62 data-nosnippet>62</a>
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="attr">#[strum(to_string = <span class="string">"`toml::de::Error` error. {error:?}"</span>)]
-<a href=#64 id=64 data-nosnippet>64</a>    </span>TomlDeError { error: toml::de::Error } = <span class="number">720</span>,
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="attr">#[strum(to_string = <span class="string">"`std::fmt::Error` error. {error:?}"</span>)]
+<a href=#64 id=64 data-nosnippet>64</a>    </span>StdFmtError { error: std::fmt::Error } = <span class="number">709</span>,
 <a href=#65 id=65 data-nosnippet>65</a>
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="attr">#[strum(to_string = <span class="string">"`fsio::error::FsIOError` error. {error:?}"</span>)]
-<a href=#67 id=67 data-nosnippet>67</a>    </span>FsIOError { error: fsio::error::FsIOError } = <span class="number">730</span>,
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="attr">#[strum(to_string = <span class="string">"{0:?}"</span>)]
+<a href=#67 id=67 data-nosnippet>67</a>    </span>ExitCode(std::process::ExitCode) = <span class="number">710</span>,
 <a href=#68 id=68 data-nosnippet>68</a>
-<a href=#69 id=69 data-nosnippet>69</a>    <span class="attr">#[strum(to_string = <span class="string">"`cliparser::types::ParserError` error. {error:?}"</span>)]
-<a href=#70 id=70 data-nosnippet>70</a>    </span>ParserError {
-<a href=#71 id=71 data-nosnippet>71</a>        error: cliparser::types::ParserError,
-<a href=#72 id=72 data-nosnippet>72</a>    } = <span class="number">731</span>,
-<a href=#73 id=73 data-nosnippet>73</a>}
+<a href=#69 id=69 data-nosnippet>69</a>    <span class="attr">#[strum(to_string = <span class="string">"`toml::de::Error` error. {error:?}"</span>)]
+<a href=#70 id=70 data-nosnippet>70</a>    </span>TomlDeError { error: toml::de::Error } = <span class="number">720</span>,
+<a href=#71 id=71 data-nosnippet>71</a>
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="attr">#[strum(to_string = <span class="string">"`fsio::error::FsIOError` error. {error:?}"</span>)]
+<a href=#73 id=73 data-nosnippet>73</a>    </span>FsIOError { error: fsio::error::FsIOError } = <span class="number">730</span>,
 <a href=#74 id=74 data-nosnippet>74</a>
-<a href=#75 id=75 data-nosnippet>75</a><span class="kw">impl </span>CargoMakeError {
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">fn </span>discriminant(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u16 {
-<a href=#77 id=77 data-nosnippet>77</a>        <span class="kw">unsafe </span>{ <span class="kw-2">*</span>(<span class="self">self </span><span class="kw">as </span><span class="kw-2">*const </span><span class="self">Self </span><span class="kw">as </span><span class="kw-2">*const </span>u16) }
-<a href=#78 id=78 data-nosnippet>78</a>    }
+<a href=#75 id=75 data-nosnippet>75</a>    <span class="attr">#[strum(to_string = <span class="string">"`cliparser::types::ParserError` error. {error:?}"</span>)]
+<a href=#76 id=76 data-nosnippet>76</a>    </span>ParserError {
+<a href=#77 id=77 data-nosnippet>77</a>        error: cliparser::types::ParserError,
+<a href=#78 id=78 data-nosnippet>78</a>    } = <span class="number">731</span>,
 <a href=#79 id=79 data-nosnippet>79</a>}
 <a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a><span class="kw">impl </span>From&lt;std::io::Error&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">fn </span>from(error: std::io::Error) -&gt; <span class="self">Self </span>{
-<a href=#83 id=83 data-nosnippet>83</a>        <span class="self">Self</span>::StdIoError { error }
+<a href=#81 id=81 data-nosnippet>81</a><span class="kw">impl </span>CargoMakeError {
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">fn </span>discriminant(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u16 {
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">unsafe </span>{ <span class="kw-2">*</span>(<span class="self">self </span><span class="kw">as </span><span class="kw-2">*const </span><span class="self">Self </span><span class="kw">as </span><span class="kw-2">*const </span>u16) }
 <a href=#84 id=84 data-nosnippet>84</a>    }
 <a href=#85 id=85 data-nosnippet>85</a>}
 <a href=#86 id=86 data-nosnippet>86</a>
-<a href=#87 id=87 data-nosnippet>87</a><span class="kw">impl </span>From&lt;std::fmt::Error&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">fn </span>from(error: std::fmt::Error) -&gt; <span class="self">Self </span>{
-<a href=#89 id=89 data-nosnippet>89</a>        <span class="self">Self</span>::StdFmtError { error }
+<a href=#87 id=87 data-nosnippet>87</a><span class="kw">impl </span>From&lt;std::io::Error&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">fn </span>from(error: std::io::Error) -&gt; <span class="self">Self </span>{
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="self">Self</span>::StdIoError { error }
 <a href=#90 id=90 data-nosnippet>90</a>    }
 <a href=#91 id=91 data-nosnippet>91</a>}
 <a href=#92 id=92 data-nosnippet>92</a>
-<a href=#93 id=93 data-nosnippet>93</a><span class="kw">impl </span>From&lt;toml::de::Error&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">fn </span>from(error: toml::de::Error) -&gt; <span class="self">Self </span>{
-<a href=#95 id=95 data-nosnippet>95</a>        <span class="self">Self</span>::TomlDeError { error }
+<a href=#93 id=93 data-nosnippet>93</a><span class="kw">impl </span>From&lt;std::fmt::Error&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">fn </span>from(error: std::fmt::Error) -&gt; <span class="self">Self </span>{
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="self">Self</span>::StdFmtError { error }
 <a href=#96 id=96 data-nosnippet>96</a>    }
 <a href=#97 id=97 data-nosnippet>97</a>}
 <a href=#98 id=98 data-nosnippet>98</a>
-<a href=#99 id=99 data-nosnippet>99</a><span class="kw">impl </span>From&lt;fsio::error::FsIOError&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">fn </span>from(error: fsio::error::FsIOError) -&gt; <span class="self">Self </span>{
-<a href=#101 id=101 data-nosnippet>101</a>        <span class="self">Self</span>::FsIOError { error }
+<a href=#99 id=99 data-nosnippet>99</a><span class="kw">impl </span>From&lt;toml::de::Error&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">fn </span>from(error: toml::de::Error) -&gt; <span class="self">Self </span>{
+<a href=#101 id=101 data-nosnippet>101</a>        <span class="self">Self</span>::TomlDeError { error }
 <a href=#102 id=102 data-nosnippet>102</a>    }
-<a href=#103 id=103 data-nosnippet>103</a>} <span class="comment">// ::ParserError
+<a href=#103 id=103 data-nosnippet>103</a>}
 <a href=#104 id=104 data-nosnippet>104</a>
-<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">impl </span>From&lt;cliparser::types::ParserError&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">fn </span>from(error: cliparser::types::ParserError) -&gt; <span class="self">Self </span>{
-<a href=#107 id=107 data-nosnippet>107</a>        <span class="self">Self</span>::ParserError { error }
+<a href=#105 id=105 data-nosnippet>105</a><span class="kw">impl </span>From&lt;fsio::error::FsIOError&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">fn </span>from(error: fsio::error::FsIOError) -&gt; <span class="self">Self </span>{
+<a href=#107 id=107 data-nosnippet>107</a>        <span class="self">Self</span>::FsIOError { error }
 <a href=#108 id=108 data-nosnippet>108</a>    }
-<a href=#109 id=109 data-nosnippet>109</a>}
+<a href=#109 id=109 data-nosnippet>109</a>} <span class="comment">// ::ParserError
 <a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="kw">impl </span>From&lt;std::process::ExitCode&gt; <span class="kw">for </span>CargoMakeError {
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">fn </span>from(error: std::process::ExitCode) -&gt; <span class="self">Self </span>{
-<a href=#113 id=113 data-nosnippet>113</a>        <span class="self">Self</span>::ExitCode(error)
+<a href=#111 id=111 data-nosnippet>111</a></span><span class="kw">impl </span>From&lt;cliparser::types::ParserError&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">fn </span>from(error: cliparser::types::ParserError) -&gt; <span class="self">Self </span>{
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="self">Self</span>::ParserError { error }
 <a href=#114 id=114 data-nosnippet>114</a>    }
 <a href=#115 id=115 data-nosnippet>115</a>}
 <a href=#116 id=116 data-nosnippet>116</a>
-<a href=#117 id=117 data-nosnippet>117</a><span class="kw">impl </span>std::process::Termination <span class="kw">for </span>CargoMakeError {
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">fn </span>report(<span class="self">self</span>) -&gt; std::process::ExitCode {
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">if let </span>CargoMakeError::ExitCode(exit_code) = <span class="self">self </span>{
-<a href=#120 id=120 data-nosnippet>120</a>            <span class="kw">return </span>exit_code;
-<a href=#121 id=121 data-nosnippet>121</a>        }
-<a href=#122 id=122 data-nosnippet>122</a>        <span class="kw">let </span>status_code = <span class="self">self</span>.discriminant();
-<a href=#123 id=123 data-nosnippet>123</a>        <span class="kw">if </span>status_code &gt; u8::MAX <span class="kw">as </span>u16 {
-<a href=#124 id=124 data-nosnippet>124</a>            <span class="macro">eprintln!</span>(<span class="string">"exit code {}"</span>, status_code);
-<a href=#125 id=125 data-nosnippet>125</a>            std::process::ExitCode::FAILURE
-<a href=#126 id=126 data-nosnippet>126</a>        } <span class="kw">else </span>{
-<a href=#127 id=127 data-nosnippet>127</a>            std::process::ExitCode::from(status_code <span class="kw">as </span>u8)
-<a href=#128 id=128 data-nosnippet>128</a>        }
-<a href=#129 id=129 data-nosnippet>129</a>    }
-<a href=#130 id=130 data-nosnippet>130</a>}
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a><span class="kw">pub enum </span>SuccessOrCargoMakeError&lt;T&gt; {
-<a href=#133 id=133 data-nosnippet>133</a>    <span class="prelude-val">Ok</span>(T),
-<a href=#134 id=134 data-nosnippet>134</a>    <span class="prelude-val">Err</span>(CargoMakeError),
-<a href=#135 id=135 data-nosnippet>135</a>}
-<a href=#136 id=136 data-nosnippet>136</a>
-<a href=#137 id=137 data-nosnippet>137</a><span class="kw">impl</span>&lt;T&gt; From&lt;<span class="prelude-ty">Result</span>&lt;T, CargoMakeError&gt;&gt; <span class="kw">for </span>SuccessOrCargoMakeError&lt;T&gt; {
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">fn </span>from(value: <span class="prelude-ty">Result</span>&lt;T, CargoMakeError&gt;) -&gt; <span class="self">Self </span>{
-<a href=#139 id=139 data-nosnippet>139</a>        <span class="kw">match </span>value {
-<a href=#140 id=140 data-nosnippet>140</a>            <span class="prelude-val">Ok</span>(val) =&gt; SuccessOrCargoMakeError::Ok(val),
-<a href=#141 id=141 data-nosnippet>141</a>            <span class="prelude-val">Err</span>(error) =&gt; SuccessOrCargoMakeError::Err(error),
-<a href=#142 id=142 data-nosnippet>142</a>        }
-<a href=#143 id=143 data-nosnippet>143</a>    }
-<a href=#144 id=144 data-nosnippet>144</a>}
-<a href=#145 id=145 data-nosnippet>145</a>
-<a href=#146 id=146 data-nosnippet>146</a><span class="comment">// Can't use `Result` because
-<a href=#147 id=147 data-nosnippet>147</a>// [E0117] Only traits defined in the current crate can be implemented for arbitrary types
-<a href=#148 id=148 data-nosnippet>148</a></span><span class="kw">impl</span>&lt;T: std::any::Any&gt; std::process::Termination <span class="kw">for </span>SuccessOrCargoMakeError&lt;T&gt; {
-<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">fn </span>report(<span class="self">self</span>) -&gt; std::process::ExitCode {
-<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">const </span>PROCESS_EXIT_CODE: <span class="kw">fn</span>(i32) -&gt; std::process::ExitCode = |e: i32| {
-<a href=#151 id=151 data-nosnippet>151</a>            <span class="kw">if </span>e &gt; u8::MAX <span class="kw">as </span>i32 {
-<a href=#152 id=152 data-nosnippet>152</a>                <span class="macro">eprintln!</span>(<span class="string">"exit code {}"</span>, e);
-<a href=#153 id=153 data-nosnippet>153</a>                std::process::ExitCode::FAILURE
-<a href=#154 id=154 data-nosnippet>154</a>            } <span class="kw">else </span>{
-<a href=#155 id=155 data-nosnippet>155</a>                std::process::ExitCode::from(e <span class="kw">as </span>u8)
-<a href=#156 id=156 data-nosnippet>156</a>            }
-<a href=#157 id=157 data-nosnippet>157</a>        };
-<a href=#158 id=158 data-nosnippet>158</a>
-<a href=#159 id=159 data-nosnippet>159</a>        <span class="kw">match </span><span class="self">self </span>{
-<a href=#160 id=160 data-nosnippet>160</a>            SuccessOrCargoMakeError::Ok(e)
-<a href=#161 id=161 data-nosnippet>161</a>                <span class="kw">if </span>std::any::TypeId::of::&lt;T&gt;()
-<a href=#162 id=162 data-nosnippet>162</a>                    == std::any::TypeId::of::&lt;std::process::ExitCode&gt;() =&gt;
-<a href=#163 id=163 data-nosnippet>163</a>            {
-<a href=#164 id=164 data-nosnippet>164</a>                <span class="kw-2">*</span>(<span class="kw-2">&amp;</span>e <span class="kw">as </span><span class="kw-2">&amp;</span><span class="kw">dyn </span>std::any::Any)
-<a href=#165 id=165 data-nosnippet>165</a>                    .downcast_ref::&lt;std::process::ExitCode&gt;()
-<a href=#166 id=166 data-nosnippet>166</a>                    .unwrap()
-<a href=#167 id=167 data-nosnippet>167</a>            }
-<a href=#168 id=168 data-nosnippet>168</a>            SuccessOrCargoMakeError::Ok(<span class="kw">_</span>) =&gt; std::process::ExitCode::SUCCESS,
-<a href=#169 id=169 data-nosnippet>169</a>            SuccessOrCargoMakeError::Err(err) =&gt; <span class="kw">match </span>err {
-<a href=#170 id=170 data-nosnippet>170</a>                CargoMakeError::StdIoError { error } <span class="kw">if </span>error.raw_os_error().is_some() =&gt; {
-<a href=#171 id=171 data-nosnippet>171</a>                    <span class="kw">let </span>e = <span class="kw">unsafe </span>{ error.raw_os_error().unwrap_unchecked() };
-<a href=#172 id=172 data-nosnippet>172</a>                    <span class="macro">eprintln!</span>(<span class="string">"{}"</span>, e);
-<a href=#173 id=173 data-nosnippet>173</a>                    PROCESS_EXIT_CODE(e)
-<a href=#174 id=174 data-nosnippet>174</a>                }
-<a href=#175 id=175 data-nosnippet>175</a>                CargoMakeError::ExitCode(error) =&gt; error,
-<a href=#176 id=176 data-nosnippet>176</a>                <span class="kw">_ </span>=&gt; {
-<a href=#177 id=177 data-nosnippet>177</a>                    <span class="macro">eprintln!</span>(<span class="string">"{}"</span>, err);
-<a href=#178 id=178 data-nosnippet>178</a>                    PROCESS_EXIT_CODE(err.discriminant() <span class="kw">as </span>i32)
-<a href=#179 id=179 data-nosnippet>179</a>                }
-<a href=#180 id=180 data-nosnippet>180</a>            },
-<a href=#181 id=181 data-nosnippet>181</a>        }
-<a href=#182 id=182 data-nosnippet>182</a>    }
-<a href=#183 id=183 data-nosnippet>183</a>}
+<a href=#117 id=117 data-nosnippet>117</a><span class="kw">impl </span>From&lt;std::process::ExitCode&gt; <span class="kw">for </span>CargoMakeError {
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">fn </span>from(error: std::process::ExitCode) -&gt; <span class="self">Self </span>{
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="self">Self</span>::ExitCode(error)
+<a href=#120 id=120 data-nosnippet>120</a>    }
+<a href=#121 id=121 data-nosnippet>121</a>}
+<a href=#122 id=122 data-nosnippet>122</a>
+<a href=#123 id=123 data-nosnippet>123</a><span class="kw">impl </span>std::process::Termination <span class="kw">for </span>CargoMakeError {
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">fn </span>report(<span class="self">self</span>) -&gt; std::process::ExitCode {
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="kw">if let </span>CargoMakeError::ExitCode(exit_code) = <span class="self">self </span>{
+<a href=#126 id=126 data-nosnippet>126</a>            <span class="kw">return </span>exit_code;
+<a href=#127 id=127 data-nosnippet>127</a>        }
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="kw">let </span>status_code = <span class="self">self</span>.discriminant();
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">if </span>status_code &gt; u8::MAX <span class="kw">as </span>u16 {
+<a href=#130 id=130 data-nosnippet>130</a>            <span class="macro">eprintln!</span>(<span class="string">"exit code {}"</span>, status_code);
+<a href=#131 id=131 data-nosnippet>131</a>            std::process::ExitCode::FAILURE
+<a href=#132 id=132 data-nosnippet>132</a>        } <span class="kw">else </span>{
+<a href=#133 id=133 data-nosnippet>133</a>            std::process::ExitCode::from(status_code <span class="kw">as </span>u8)
+<a href=#134 id=134 data-nosnippet>134</a>        }
+<a href=#135 id=135 data-nosnippet>135</a>    }
+<a href=#136 id=136 data-nosnippet>136</a>}
+<a href=#137 id=137 data-nosnippet>137</a>
+<a href=#138 id=138 data-nosnippet>138</a><span class="kw">pub enum </span>SuccessOrCargoMakeError&lt;T&gt; {
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="prelude-val">Ok</span>(T),
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="prelude-val">Err</span>(CargoMakeError),
+<a href=#141 id=141 data-nosnippet>141</a>}
+<a href=#142 id=142 data-nosnippet>142</a>
+<a href=#143 id=143 data-nosnippet>143</a><span class="kw">impl</span>&lt;T&gt; From&lt;<span class="prelude-ty">Result</span>&lt;T, CargoMakeError&gt;&gt; <span class="kw">for </span>SuccessOrCargoMakeError&lt;T&gt; {
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">fn </span>from(value: <span class="prelude-ty">Result</span>&lt;T, CargoMakeError&gt;) -&gt; <span class="self">Self </span>{
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">match </span>value {
+<a href=#146 id=146 data-nosnippet>146</a>            <span class="prelude-val">Ok</span>(val) =&gt; SuccessOrCargoMakeError::Ok(val),
+<a href=#147 id=147 data-nosnippet>147</a>            <span class="prelude-val">Err</span>(error) =&gt; SuccessOrCargoMakeError::Err(error),
+<a href=#148 id=148 data-nosnippet>148</a>        }
+<a href=#149 id=149 data-nosnippet>149</a>    }
+<a href=#150 id=150 data-nosnippet>150</a>}
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a><span class="comment">// Can't use `Result` because
+<a href=#153 id=153 data-nosnippet>153</a>// [E0117] Only traits defined in the current crate can be implemented for arbitrary types
+<a href=#154 id=154 data-nosnippet>154</a></span><span class="kw">impl</span>&lt;T: std::any::Any&gt; std::process::Termination <span class="kw">for </span>SuccessOrCargoMakeError&lt;T&gt; {
+<a href=#155 id=155 data-nosnippet>155</a>    <span class="kw">fn </span>report(<span class="self">self</span>) -&gt; std::process::ExitCode {
+<a href=#156 id=156 data-nosnippet>156</a>        <span class="kw">const </span>PROCESS_EXIT_CODE: <span class="kw">fn</span>(i32) -&gt; std::process::ExitCode = |e: i32| {
+<a href=#157 id=157 data-nosnippet>157</a>            <span class="kw">if </span>e &gt; u8::MAX <span class="kw">as </span>i32 {
+<a href=#158 id=158 data-nosnippet>158</a>                <span class="macro">eprintln!</span>(<span class="string">"exit code {}"</span>, e);
+<a href=#159 id=159 data-nosnippet>159</a>                std::process::ExitCode::FAILURE
+<a href=#160 id=160 data-nosnippet>160</a>            } <span class="kw">else </span>{
+<a href=#161 id=161 data-nosnippet>161</a>                std::process::ExitCode::from(e <span class="kw">as </span>u8)
+<a href=#162 id=162 data-nosnippet>162</a>            }
+<a href=#163 id=163 data-nosnippet>163</a>        };
+<a href=#164 id=164 data-nosnippet>164</a>
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#166 id=166 data-nosnippet>166</a>            SuccessOrCargoMakeError::Ok(e)
+<a href=#167 id=167 data-nosnippet>167</a>                <span class="kw">if </span>std::any::TypeId::of::&lt;T&gt;()
+<a href=#168 id=168 data-nosnippet>168</a>                    == std::any::TypeId::of::&lt;std::process::ExitCode&gt;() =&gt;
+<a href=#169 id=169 data-nosnippet>169</a>            {
+<a href=#170 id=170 data-nosnippet>170</a>                <span class="kw-2">*</span>(<span class="kw-2">&amp;</span>e <span class="kw">as </span><span class="kw-2">&amp;</span><span class="kw">dyn </span>std::any::Any)
+<a href=#171 id=171 data-nosnippet>171</a>                    .downcast_ref::&lt;std::process::ExitCode&gt;()
+<a href=#172 id=172 data-nosnippet>172</a>                    .unwrap()
+<a href=#173 id=173 data-nosnippet>173</a>            }
+<a href=#174 id=174 data-nosnippet>174</a>            SuccessOrCargoMakeError::Ok(<span class="kw">_</span>) =&gt; std::process::ExitCode::SUCCESS,
+<a href=#175 id=175 data-nosnippet>175</a>            SuccessOrCargoMakeError::Err(err) =&gt; <span class="kw">match </span>err {
+<a href=#176 id=176 data-nosnippet>176</a>                CargoMakeError::StdIoError { error } <span class="kw">if </span>error.raw_os_error().is_some() =&gt; {
+<a href=#177 id=177 data-nosnippet>177</a>                    <span class="kw">let </span>e = <span class="kw">unsafe </span>{ error.raw_os_error().unwrap_unchecked() };
+<a href=#178 id=178 data-nosnippet>178</a>                    <span class="macro">eprintln!</span>(<span class="string">"{}"</span>, e);
+<a href=#179 id=179 data-nosnippet>179</a>                    PROCESS_EXIT_CODE(e)
+<a href=#180 id=180 data-nosnippet>180</a>                }
+<a href=#181 id=181 data-nosnippet>181</a>                CargoMakeError::ExitCode(error) =&gt; error,
+<a href=#182 id=182 data-nosnippet>182</a>                <span class="kw">_ </span>=&gt; {
+<a href=#183 id=183 data-nosnippet>183</a>                    <span class="macro">eprintln!</span>(<span class="string">"{}"</span>, err);
+<a href=#184 id=184 data-nosnippet>184</a>                    PROCESS_EXIT_CODE(err.discriminant() <span class="kw">as </span>i32)
+<a href=#185 id=185 data-nosnippet>185</a>                }
+<a href=#186 id=186 data-nosnippet>186</a>            },
+<a href=#187 id=187 data-nosnippet>187</a>        }
+<a href=#188 id=188 data-nosnippet>188</a>    }
+<a href=#189 id=189 data-nosnippet>189</a>}
 </code></pre></div></section></main></body></html>

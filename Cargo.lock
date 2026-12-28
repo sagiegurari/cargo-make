@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-make"
-version = "0.37.25"
+version = "0.37.26"
 dependencies = [
  "cargo_metadata",
  "cfg-if",
@@ -444,18 +444,18 @@ checksum = "aeda16ab4059c5fd2a83f2b9c9e9c981327b18aa8e3b313f7e6563799d4f093e"
 
 [[package]]
 name = "duckscript"
-version = "0.10.2"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2b848dc3e2983f273e2b3df567a37055b57b880bb0656ddfffde9bbd87eb5a6"
+checksum = "087fa4fd6b332102d5ded827f444e9d9defe5927c0df6631dc0adec5823cb733"
 dependencies = [
  "fsio",
 ]
 
 [[package]]
 name = "duckscriptsdk"
-version = "0.13.0"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "708a2b82bf4b69b5566d0804df3bd7c13f1f2a8c5ada51d84ed50c4ed2be330f"
+checksum = "b670e335941bd7ebedac94256c47bb6543a93a60626feff9b4c9fc528d6e500b"
 dependencies = [
  "attohttpc",
  "base64",
