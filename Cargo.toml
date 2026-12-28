@@ -6,6 +6,7 @@ description = "Rust task runner and build tool."
 license = "Apache-2.0"
 edition = "2021"
 homepage = "https://sagiegurari.github.io/cargo-make"
+documentation = "https://docs.rs/cargo-make"
 repository = "https://github.com/sagiegurari/cargo-make.git"
 readme = "README.md"
 keywords = ["task", "build", "cargo", "plugin", "subcommand"]

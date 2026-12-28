@@ -1404,7 +1404,7 @@ fn setup_env_for_crate_load_toml_found() {
     );
     assert_eq!(
         envmnt::get_or_panic("CARGO_MAKE_CRATE_DOCUMENTATION"),
-        "https://sagiegurari.github.io/cargo-make"
+        "https://docs.rs/cargo-make"
     );
     assert_eq!(
         envmnt::get_or_panic("CARGO_MAKE_CRATE_HOMEPAGE"),
@@ -1500,7 +1500,7 @@ fn setup_env_for_crate_load_toml_not_found_and_cwd() {
     );
     assert_eq!(
         envmnt::get_or_panic("CARGO_MAKE_CRATE_DOCUMENTATION"),
-        "https://sagiegurari.github.io/cargo-make"
+        "https://docs.rs/cargo-make"
     );
     assert_eq!(
         envmnt::get_or_panic("CARGO_MAKE_CRATE_HOMEPAGE"),
