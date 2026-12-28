@@ -3401,7 +3401,7 @@ pipeline:
 <a name="usage-ci-cirrus"></a>
 #### Cirrus CI
 Cirrus CI [shut down on June 1, 2026](https://cirruslabs.org/).<br>
-To move a `.cirrus.yml` build, start from the [Github Actions](#usage-ci-github-actions) example above. Other services, such as [Depot CI](https://depot.dev/docs/ci/overview), also run workflows written in that format.
+To move a `.cirrus.yml` build, start from the [Github Actions](#usage-ci-github-actions) example above.
 
 <a name="usage-predefined-flows"></a>
 ### Predefined Flows
