@@ -124,6 +124,7 @@ pub(crate) fn execute(
     let file = create_rust_file(rust_script)?;
 
     let valid = run_file(&file, runner_arguments, cli_arguments, &provider)?;
+    eprintln!("rsscript execute provider={:?} file={} valid={} args={:?}", provider, file, valid, runner_arguments);
 
     if validate && !valid {
         error!("Unable to execute rust code.");
