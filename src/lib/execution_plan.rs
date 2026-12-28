@@ -102,10 +102,6 @@ fn get_optional_normalized_task_recursive(
     // #965: guard against task extending itself (directly or via a chain)
     if seen.contains(&actual_task_name) {
         let chain = seen.join(" -> ");
-        error!(
-            "Detected cycle while resolving task extend {}: {}",
-            actual_task_name, chain
-        );
         return Err(CargoMakeError::CircularReference(format!(
             "{} ({})",
             actual_task_name, chain
