@@ -323,7 +323,7 @@ fn convert_metadata_to_crate_info(metadata: &Metadata) -> CrateInfo {
 
     if let Some(root_package) = metadata.root_package() {
         let mut package_info = PackageInfo::new();
-        package_info.name = Some(root_package.name.clone());
+        package_info.name = Some(root_package.name.to_string());
         package_info.version = Some(root_package.version.to_string());
         package_info.description = root_package.description.clone();
         package_info.license = root_package.license.clone();

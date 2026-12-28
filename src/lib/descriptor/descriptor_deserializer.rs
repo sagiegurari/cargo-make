@@ -14,7 +14,13 @@ pub(crate) fn load_config(
     validate: bool,
 ) -> Result<Config, CargoMakeError> {
     let config: Config = if validate {
-        let deserializer = toml::de::Deserializer::new(descriptor_string);
+        let deserializer = match toml::de::Deserializer::parse(descriptor_string) {
+            Ok(deserializer) => deserializer,
+            Err(error) => {
+                error!("Unable to parse internal descriptor: {}", error);
+                return Err(CargoMakeError::DescriptorParseFailed(error.to_string()));
+            }
+        };
 
         match serde_ignored::deserialize(deserializer, |path| {
             error!("Found unknown key: {}", path);
@@ -42,7 +48,16 @@ pub(crate) fn load_external_config(
     descriptor_string: &str,
     file: &str,
 ) -> Result<ExternalConfig, CargoMakeError> {
-    let deserializer = toml::de::Deserializer::new(descriptor_string);
+    let deserializer = match toml::de::Deserializer::parse(descriptor_string) {
+        Ok(deserializer) => deserializer,
+        Err(error) => {
+            error!("Unable to parse external file: {:#?}, {}", &file, error);
+            return Err(CargoMakeError::ParseFileFailed(
+                String::from(file),
+                error.to_string(),
+            ));
+        }
+    };
 
     match serde_ignored::deserialize(deserializer, |path| {
         warn!("Found unknown key: {} in file: {}", path, file);
