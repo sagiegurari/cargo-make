@@ -969,7 +969,7 @@ fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
     // Create temporary directory to store outputs of condition script and script
     let output_dir = tempdir().unwrap();
     // rust-script --base-path must be an existing path on windows
-    let dummy_path = output_dir.path().to_str().unwrap().replace('\', "/");
+    let dummy_path = output_dir.path().to_str().unwrap().replace('\\', "/");
     let condition_script_output_file = output_dir.path().join("condition-script-output.txt");
     let script_output_file = output_dir.path().join("script-output.txt");
 
@@ -1019,7 +1019,7 @@ fn run_task_rust_script_with_args_and_rust_condition_script_with_args() {
 let base_path = std::env::var("RUST_SCRIPT_BASE_PATH").expect("RUST_SCRIPT_BASE_PATH should always be set by rust-script");
 std::fs::write(r#"{}"#, base_path)?
                 "##,
-                condition_script_output_file.to_str().unwrap().replace('\', "/")
+                condition_script_output_file.to_str().unwrap().replace('\\', "/")
             ))),
             script_runner_args: Some(
                 ["--base-path", dummy_path.as_str()]
@@ -1034,7 +1034,7 @@ std::fs::write(r#"{}"#, base_path)?
 let base_path = std::env::var("RUST_SCRIPT_BASE_PATH").expect("RUST_SCRIPT_BASE_PATH should always be set by rust-script");
 std::fs::write(r#"{}"#, base_path)?
             "##,
-                script_output_file.to_str().unwrap().replace('\', "/")
+                script_output_file.to_str().unwrap().replace('\\', "/")
             ))),
             ..Default::default()
         },
