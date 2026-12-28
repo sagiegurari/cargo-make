@@ -63,7 +63,7 @@ pub(crate) fn execute(
                 }
             };
 
-            // revert to originl working directory
+            // revert to original working directory
             if !directory.is_empty() {
                 environment::setup_cwd(Some(&directory));
             }

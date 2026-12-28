@@ -1727,7 +1727,7 @@ impl Task {
             Some(value) => value,
             None => match self.force {
                 Some(value) => {
-                    legacy::show_deprecated_attriute_warning("force", "ignore_errors");
+                    legacy::show_deprecated_attribute_warning("force", "ignore_errors");
 
                     value
                 }

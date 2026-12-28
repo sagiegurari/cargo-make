@@ -18,17 +18,17 @@ fn normalize_profile(profile: &str) -> String {
 }
 
 fn normalize_additional_profiles(profiles: &Vec<String>) -> Vec<String> {
-    let mut nomralized_profiles = vec![];
+    let mut normalized_profiles = vec![];
 
     for profile in profiles {
         let profile_normalized = normalize_profile(profile);
 
         if !profile_normalized.is_empty() {
-            nomralized_profiles.push(profile_normalized);
+            normalized_profiles.push(profile_normalized);
         }
     }
 
-    nomralized_profiles
+    normalized_profiles
 }
 
 pub(crate) fn get() -> String {
@@ -52,7 +52,7 @@ pub(crate) fn set(profile: &str) -> String {
 }
 
 pub(crate) fn set_additional(profiles: &Vec<String>) {
-    let nomralized_profiles = normalize_additional_profiles(profiles);
+    let normalized_profiles = normalize_additional_profiles(profiles);
 
-    envmnt::set_list(ADDITIONAL_PROFILES_ENV_KEY, &nomralized_profiles);
+    envmnt::set_list(ADDITIONAL_PROFILES_ENV_KEY, &normalized_profiles);
 }

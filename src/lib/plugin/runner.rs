@@ -98,7 +98,7 @@ fn run_plugin(
                 Err(error) => error!("Error while running plugin: {}", error),
             };
 
-            // revert to originl working directory
+            // revert to original working directory
             if let Ok(directory_path) = directory {
                 let path = directory_path.to_string_lossy().into_owned();
                 environment::setup_cwd(Some(&path));
