@@ -1,0 +1,4 @@
+extend = "d.toml"
+[tasks.b-task]
+command = "echo"
+args = ["b"]

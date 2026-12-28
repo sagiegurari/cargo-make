@@ -1,0 +1,4 @@
+extend = [{ path = "b.toml" }, { path = "c.toml" }]
+[tasks.a-task]
+command = "echo"
+args = ["a"]
