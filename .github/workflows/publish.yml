@@ -28,26 +28,29 @@ jobs:
             binary_target: aarch64-unknown-linux-gnu
           - os: windows-latest
             binary_target: x86_64-pc-windows-msvc
-          - os: macos-latest
+          - os: macos-26-intel
             binary_target: x86_64-apple-darwin
           - os: macos-latest
             binary_target: aarch64-apple-darwin
     steps:
-    - name: Install musl tools
-      if: matrix.binary_target == 'x86_64-unknown-linux-musl'
-      run: sudo apt-get install -y musl-tools
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        ref: ${{ inputs.tag || github.ref }}
-    - name: Install rust
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        targets: ${{ matrix.binary_target }}
-    - name: Build Binary
-      run: cargo run --bin cargo-make --target-dir target_ci -- make --env CARGO_MAKE_RELEASE_FLOW_TARGET=${{ matrix.binary_target }} zip-release-ci-flow
-    - name: Upload Binaries
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: ${{ inputs.tag || github.ref_name }}
-        files: '*.zip'
+      - name: Install musl tools
+        if: matrix.binary_target == 'x86_64-unknown-linux-musl'
+        run: sudo apt-get install -y musl-tools
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.binary_target }}
+      - name: Build Binary
+        env:
+          CARGO_MAKE_OPENSSL_VERSION: ${{ matrix.binary_target == 'x86_64-unknown-linux-musl' && '3.5.10' || '' }}
+          CARGO_MAKE_OPENSSL_DOWNLOAD_URL: ${{ matrix.binary_target == 'x86_64-unknown-linux-musl' && 'https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz' || '' }}
+        run: cargo run --bin cargo-make --target-dir target_ci -- make --env CARGO_MAKE_RELEASE_FLOW_TARGET=${{ matrix.binary_target }} zip-release-ci-flow
+      - name: Upload Binaries
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: '*.zip'
