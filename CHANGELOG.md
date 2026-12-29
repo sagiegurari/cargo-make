@@ -1,5 +1,11 @@
 ## CHANGELOG
 
+### v0.38.1 (2026-12-29)
+
+* Bug Fix: Accept string booleans ("true"/"false") in plugin custom tasks and makefiles #1084 (thanks @stmr)
+* Maintenance: Update embedded OpenSSL to 3.5.10 for musl, pre-build OpenSSL in publish workflow and default CARGO_MAKE_OPENSSL_CONFIGURE_ARGS to no-secure-memory and no-afalgeng (setup-musl uses it in OpenSSL Configure)
+* Maintenance: Use macos-26-intel for x86_64 publish/CI, add CI concurrency and read-only permissions
+
 ### v0.38.0 (2026-12-28)
 
 * Enhancement: --locked is now added by default to crate installations, opt out via CARGO_MAKE_CRATE_INSTALLATION_LOCKED=false #970
