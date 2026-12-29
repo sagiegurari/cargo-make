@@ -1110,7 +1110,7 @@ script = '''
 rustup target add "${CARGO_MAKE_RELEASE_FLOW_TARGET}"
 curl --location ${CARGO_MAKE_OPENSSL_DOWNLOAD_URL} | tar xzf -
 cd openssl-${CARGO_MAKE_OPENSSL_VERSION}
-CC=musl-gcc ./Configure --prefix="${OPENSSL_DIR}" no-shared no-dso linux-${OPENSSL_PLATFORM} -fPIC
+CC=musl-gcc ./Configure --prefix="${OPENSSL_DIR}" no-shared no-dso ${CARGO_MAKE_OPENSSL_CONFIGURE_ARGS} linux-${OPENSSL_PLATFORM} -fPIC
 make -j"$(nproc)"
 make install
 '''
