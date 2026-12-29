@@ -45,8 +45,8 @@ jobs:
         with:
           targets: ${{ matrix.binary_target }}
       - name: Pre-build OpenSSL for musl (no-secure-memory)
-            if: matrix.binary_target == 'x86_64-unknown-linux-musl'
-            run: |
+        if: matrix.binary_target == 'x86_64-unknown-linux-musl'
+        run: |
               curl --location https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz | tar xzf -
               cd openssl-3.5.10
               CC=musl-gcc ./Configure --prefix="$HOME/openssl-musl" no-shared no-dso no-secure-memory no-afalgeng linux-x86_64 -fPIC
