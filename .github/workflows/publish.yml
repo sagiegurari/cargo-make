@@ -44,21 +44,21 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.binary_target }}
-      - name: Pre-build OpenSSL for musl (no-secure-memory)
-      if: matrix.binary_target == 'x86_64-unknown-linux-musl'
-      run: |
-        curl --location https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz | tar xzf -
-        cd openssl-3.5.10
-        CC=musl-gcc ./Configure --prefix="$HOME/openssl-musl" no-shared no-dso no-secure-memory no-afalgeng linux-x86_64 -fPIC
-        make -j"$(nproc)"
-        make install
-        cd ..
-        # Prevent setup-musl from the old checked-out tag from rebuilding OpenSSL without no-secure-memory/no-afalgeng
-        cat >> Makefile.toml <<'EOF'
-        [tasks.setup-musl]
-        env.OPENSSL_DIR = "${HOME}/openssl-musl"
-        script = "echo Using prebuilt OpenSSL with no-secure-memory"
-        EOF
+            - name: Pre-build OpenSSL for musl (no-secure-memory)
+            if: matrix.binary_target == 'x86_64-unknown-linux-musl'
+            run: |
+              curl --location https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz | tar xzf -
+              cd openssl-3.5.10
+              CC=musl-gcc ./Configure --prefix="$HOME/openssl-musl" no-shared no-dso no-secure-memory no-afalgeng linux-x86_64 -fPIC
+              make -j"$(nproc)"
+              make install
+              cd ..
+              # Prevent setup-musl from the old checked-out tag from rebuilding OpenSSL without no-secure-memory/no-afalgeng
+              cat >> Makefile.toml <<'EOF'
+              [tasks.setup-musl]
+              env.OPENSSL_DIR = "${HOME}/openssl-musl"
+              script = "echo Using prebuilt OpenSSL with no-secure-memory"
+              EOF
     - name: Build Binary
         env:
           CARGO_MAKE_OPENSSL_VERSION: ${{ matrix.binary_target == 'x86_64-unknown-linux-musl' && '3.5.10' || '' }}
