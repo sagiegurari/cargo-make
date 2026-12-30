@@ -77,3 +77,28 @@ category2 = "Tools"
 
     assert!(config.tasks.unwrap().contains_key("empty"));
 }
+
+#[test]
+fn load_external_config_keep_order() {
+    let config = load_external_config(
+        r#"
+[env.prod]
+VAR3 = "3"
+
+[env]
+VAR2 = "${VAR3}"
+VAR1 = { value = "1", condition = { env_set = ["VAR2"] } }
+
+[tasks.test2]
+[tasks.test1]
+    "#,
+        "somefile",
+    )
+    .unwrap();
+
+    let env = config.env.unwrap();
+    assert_eq!(env.keys().collect::<Vec<_>>(), ["prod", "VAR2", "VAR1"]);
+
+    let tasks = config.tasks.unwrap();
+    assert_eq!(tasks.keys().collect::<Vec<_>>(), ["test2", "test1"]);
+}
