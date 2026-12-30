@@ -213,14 +213,14 @@ fn load_descriptors_no_load_workspace_makefile() {
 fn load_env_and_plugins_extended_override() {
     let toml_file = "./src/lib/test/makefiles/env-extended.toml";
 
-    envmnt::remove_all(&vec!["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
+    envmnt::remove_all(&["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
     let config = load(toml_file, true, None, false).unwrap();
     environment::set_env_for_config(config.env, None, false);
 
     assert!(envmnt::is_equal("IF_UNDEFINED", "EXTENDED"));
     assert!(envmnt::is_equal("COMPOSITE_OF_MAPPED", "VALUE: EXTENDED"));
 
-    envmnt::remove_all(&vec!["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
+    envmnt::remove_all(&["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
 
     let plugins_wrapper = config.plugins.unwrap();
     let aliases = plugins_wrapper.aliases.unwrap();
@@ -248,7 +248,7 @@ fn load_env_and_plugins_extended_override() {
 fn load_env_override_and_plugins() {
     let toml_file = "./src/lib/test/makefiles/env.toml";
 
-    envmnt::remove_all(&vec!["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
+    envmnt::remove_all(&["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
     let mut config = load(toml_file, true, None, false).unwrap();
     let mut env = IndexMap::<String, EnvValue>::new();
     env.insert(
@@ -296,7 +296,7 @@ fn load_env_override_and_plugins() {
     assert!(envmnt::is_equal("IF_UNDEFINED", "test"));
     assert!(envmnt::is_equal("COMPOSITE_OF_MAPPED", "VALUE: test"));
 
-    envmnt::remove_all(&vec!["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
+    envmnt::remove_all(&["IF_UNDEFINED", "COMPOSITE_OF_MAPPED"]);
 
     let plugins_wrapper = config.plugins.unwrap();
     let aliases = plugins_wrapper.aliases.unwrap();

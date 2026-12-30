@@ -386,7 +386,7 @@ pub(crate) fn search_workspace_root() -> Option<String> {
 
 fn search_workspace_root_for_emulation() -> Option<String> {
     let path_value = envmnt::get_any(
-        &vec![
+        &[
             "CARGO_MAKE_WORKSPACE_EMULATION_ROOT_DIRECTORY",
             "CARGO_MAKE_WORKING_DIRECTORY",
         ],

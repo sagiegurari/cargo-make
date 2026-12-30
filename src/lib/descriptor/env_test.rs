@@ -404,7 +404,7 @@ fn merge_env_both_skip_current_task_env() {
 fn load_env_reorder() {
     let toml_file = "./src/lib/test/makefiles/env-reorder.toml";
 
-    envmnt::remove_all(&vec!["ENV1", "ENV2", "ENV3", "ENV4"]);
+    envmnt::remove_all(&["ENV1", "ENV2", "ENV3", "ENV4"]);
     let config = load(toml_file, true, None, false).unwrap();
     environment::set_env_for_config(config.env, None, false);
 
@@ -413,7 +413,7 @@ fn load_env_reorder() {
     assert!(envmnt::is_equal("ENV2", "--amount 1 -HrA --defined yes"));
     assert!(envmnt::is_equal("ENV1", "--amount 1 -HrA --defined yes"));
 
-    envmnt::remove_all(&vec!["ENV1", "ENV2", "ENV3", "ENV4"]);
+    envmnt::remove_all(&["ENV1", "ENV2", "ENV3", "ENV4"]);
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn load_env_reorder() {
 fn load_env_reorder_extend() {
     let toml_file = "./src/lib/test/makefiles/env-reorder-extended.toml";
 
-    envmnt::remove_all(&vec!["ENV1", "ENV2", "ENV3", "ENV4", "ENV5", "ENV6"]);
+    envmnt::remove_all(&["ENV1", "ENV2", "ENV3", "ENV4", "ENV5", "ENV6"]);
     let config = load(toml_file, true, None, false).unwrap();
     environment::set_env_for_config(config.env, None, false);
 
@@ -441,7 +441,7 @@ fn load_env_reorder_extend() {
         "--amount 1 -HrA --verbose --health --verbose"
     ));
 
-    envmnt::remove_all(&vec!["ENV1", "ENV2", "ENV3", "ENV4", "ENV5", "ENV6"]);
+    envmnt::remove_all(&["ENV1", "ENV2", "ENV3", "ENV4", "ENV5", "ENV6"]);
 }
 
 #[test]

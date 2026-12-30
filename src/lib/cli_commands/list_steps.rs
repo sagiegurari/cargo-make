@@ -151,31 +151,38 @@ pub(crate) fn create_list(
         }
 
         for (key, description) in tasks {
+            if just_task_name {
+                // Fish expects one candidate per line. Bash compgen splits on
+                // any whitespace and zsh ${(f)} splits on lines, so a newline
+                // per task/alias works for all three shells.
+                buffer.push_str(key);
+                buffer.push('\n');
+                if let Some(task_aliases) = aliases.remove(key) {
+                    for alias in task_aliases {
+                        buffer.push_str(&alias);
+                        buffer.push('\n');
+                    }
+                }
+                continue;
+            }
+
             if markdown {
                 buffer.push_str("* **");
             }
 
             let aliases = if let Some(aliases) = aliases.remove(key) {
-                if just_task_name {
-                    aliases.into_iter().collect::<Vec<String>>().join(" ")
-                } else {
-                    format!(
-                        " [aliases: {}]",
-                        aliases.into_iter().collect::<Vec<String>>().join(", ")
-                    )
-                }
+                format!(
+                    " [aliases: {}]",
+                    aliases.into_iter().collect::<Vec<String>>().join(", ")
+                )
             } else {
                 "".to_string()
             };
 
-            if just_task_name {
-                buffer.push_str(&format!("{} {} ", key, aliases));
-            } else {
-                buffer.push_str(&format!(
-                    "{}{} - {}{}\n",
-                    key, post_key, description, aliases
-                ));
-            }
+            buffer.push_str(&format!(
+                "{}{} - {}{}\n",
+                key, post_key, description, aliases
+            ));
         }
 
         if !just_task_name {

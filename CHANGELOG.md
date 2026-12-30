@@ -1,5 +1,10 @@
 ## CHANGELOG
 
+### v0.38.3 (2026-12-31)
+
+* Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
+* Maintenance: Fix clippy useless_vec warnings
+
 ### v0.38.2 (2026-12-30)
 
 * Bug Fix: Env vars loaded in alphabetical order, enable toml preserve_order #1344 (thanks @Claniel)
