@@ -5142,6 +5142,46 @@ fn get_condition_type_group_or() {
 }
 
 #[test]
+fn task_deserialize_string_booleans() {
+    // #1084
+    let task: Task = serde_json::from_str(
+        r#"{
+            "private": "true",
+            "disabled": "false",
+            "ignore_errors": true,
+            "deprecated": "false",
+            "install_crate": "false",
+            "watch": { "postpone": "true" },
+            "run_task": { "name": "other", "fork": "true" },
+            "env": { "TEXT": "true", "REMOVED": { "unset": "true" } },
+            "linux": { "private": "false" }
+        }"#,
+    )
+    .unwrap();
+
+    assert_eq!(task.private, Some(true));
+    assert_eq!(task.disabled, Some(false));
+    assert_eq!(task.ignore_errors, Some(true));
+    assert_eq!(task.clear, None);
+    assert_eq!(task.deprecated, Some(DeprecationInfo::Boolean(false)));
+    assert_eq!(task.install_crate, Some(InstallCrate::Enabled(false)));
+    assert_eq!(task.linux.unwrap().private, Some(false));
+    match task.watch {
+        Some(TaskWatchOptions::Options(options)) => assert_eq!(options.postpone, Some(true)),
+        value => panic!("invalid watch: {:?}", value),
+    }
+    match task.run_task {
+        Some(RunTaskInfo::Details(details)) => assert_eq!(details.fork, Some(true)),
+        value => panic!("invalid run_task: {:?}", value),
+    }
+    let env = task.env.unwrap();
+    assert!(matches!(&env["TEXT"], EnvValue::Value(value) if value == "true"));
+    assert!(matches!(&env["REMOVED"], EnvValue::Unset(value) if value.unset));
+
+    assert!(serde_json::from_str::<Task>(r#"{ "private": "yes" }"#).is_err());
+}
+
+#[test]
 fn platform_override_description_category() {
     // #1266
     let text = r#"
