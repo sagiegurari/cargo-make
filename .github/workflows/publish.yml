@@ -8,6 +8,9 @@ on:
       tag:
         description: 'Existing tag to build binaries for'
         required: true
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 env:
   CLICOLOR_FORCE: 1
 jobs:
