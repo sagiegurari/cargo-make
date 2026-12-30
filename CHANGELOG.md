@@ -1,5 +1,10 @@
 ## CHANGELOG
 
+### v0.38.2 (2026-12-30)
+
+* Bug Fix: Env vars loaded in alphabetical order, enable toml preserve_order #1344 (thanks @Claniel)
+* Maintenance: Fix README badges and join them into a single line
+
 ### v0.38.1 (2026-12-29)
 
 * Bug Fix: Accept string booleans ("true"/"false") in plugin custom tasks and makefiles #1084 (thanks @stmr)

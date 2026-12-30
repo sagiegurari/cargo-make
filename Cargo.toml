@@ -79,7 +79,7 @@ shell2batch = "^0.4.6"
 strip-ansi-escapes = "^0.2"
 strum = "^0.28"
 strum_macros = "^0.28"
-toml = "^1"
+toml = { version = "^1", features = ["preserve_order"] }
 
 [dev-dependencies]
 cfg-if = "^1.0.4"
