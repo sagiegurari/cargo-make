@@ -1,4 +1,4 @@
-use crate::descriptor::env::{merge_env, reorder_env};
+use crate::descriptor::env::{merge_env, order_env_for_profiles, reorder_env};
 use crate::descriptor::load;
 use crate::environment;
 use crate::types::{
@@ -465,4 +465,110 @@ fn reorder_env_decode_and_profile() {
     let output = reorder_env(&map);
     let keys: Vec<&str> = output.keys().map(String::as_str).collect();
     assert_eq!(keys, vec!["env1", "env2", "development"]);
+}
+
+fn create_env_with_profiles(vars: &[(&str, &str)]) -> IndexMap<String, EnvValue> {
+    let mut env = IndexMap::new();
+    for (name, value) in vars {
+        match name.split_once('.') {
+            Some((profile, name)) => {
+                let sub_env = env
+                    .entry(profile.to_string())
+                    .or_insert_with(|| EnvValue::Profile(IndexMap::new()));
+                if let EnvValue::Profile(sub_env) = sub_env {
+                    sub_env.insert(name.to_string(), EnvValue::Value(value.to_string()));
+                }
+            }
+            None => {
+                env.insert(name.to_string(), EnvValue::Value(value.to_string()));
+            }
+        }
+    }
+    env
+}
+
+fn get_order_for_profiles(vars: &[(&str, &str)], profile: &str, additional: &[&str]) -> String {
+    let env = create_env_with_profiles(vars);
+    let additional = additional.iter().map(|name| name.to_string()).collect();
+    order_env_for_profiles(&env, profile, Some(&additional))
+        .iter()
+        .map(|(key, _)| key.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[test]
+fn order_env_for_profiles_value_from_profile() {
+    // #985
+    let vars = [
+        ("var1", "${var2}"),
+        ("var3", "${var1}"),
+        ("var4", "4"),
+        ("prod.var2", "2"),
+        ("devel.var2", "3"),
+    ];
+
+    assert_eq!(
+        get_order_for_profiles(&vars, "prod", &[]),
+        "var4 prod devel var1 var3"
+    );
+    assert_eq!(
+        get_order_for_profiles(&vars, "devel", &[]),
+        "var4 prod devel var1 var3"
+    );
+    assert_eq!(
+        get_order_for_profiles(&vars, "other", &["prod"]),
+        "var4 prod devel var1 var3"
+    );
+    // the current profile overrides the additional profiles
+    assert_eq!(
+        get_order_for_profiles(&vars, "prod", &["devel"]),
+        "var4 prod devel prod var1 var3"
+    );
+    assert_eq!(
+        get_order_for_profiles(&vars, "other", &[]),
+        "var1 var3 var4 prod devel"
+    );
+}
+
+#[test]
+fn order_env_for_profiles_default_value() {
+    let vars = [("var1", "${var2:1}"), ("var3", "3"), ("prod.var2", "2")];
+
+    assert_eq!(get_order_for_profiles(&vars, "prod", &[]), "var3 prod var1");
+    assert_eq!(
+        get_order_for_profiles(&vars, "other", &[]),
+        "var1 var3 prod"
+    );
+}
+
+#[test]
+fn order_env_for_profiles_keep_order() {
+    // profile env is already set before var1
+    assert_eq!(
+        get_order_for_profiles(
+            &[("prod.var2", "2"), ("var1", "${var2}"), ("var3", "3")],
+            "prod",
+            &[]
+        ),
+        "prod var1 var3"
+    );
+    // var2 has a global value
+    assert_eq!(
+        get_order_for_profiles(
+            &[("var2", "1"), ("var1", "${var2}"), ("prod.var2", "2")],
+            "prod",
+            &[]
+        ),
+        "var2 var1 prod"
+    );
+    // var1 is replaced by the additional profile
+    assert_eq!(
+        get_order_for_profiles(
+            &[("var1", "${var2}"), ("prod.var2", "2"), ("prod.var1", "1")],
+            "other",
+            &["prod"]
+        ),
+        "var1 prod"
+    );
 }
