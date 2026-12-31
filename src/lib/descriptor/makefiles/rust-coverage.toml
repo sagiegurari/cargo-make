@@ -236,3 +236,43 @@ condition = { platforms = [
   "CARGO_MAKE_RUN_CODECOV",
 ] }
 run_task = "codecov-flow"
+
+[tasks.coveralls]
+description = "Runs coverage using tarpaulin and uploads the results to coveralls."
+category = "Test"
+condition = { env_not_set = [
+    "CARGO_MAKE_SKIP_COVERALLS",
+], platforms = [
+    "linux",
+] }
+install_crate = { crate_name = "cargo-tarpaulin", binary = "cargo", test_arg = ["tarpaulin", "--help"] }
+script_runner = "bash"
+script = '''
+#!/usr/bin/env bash
+if [ -z "${COVERALLS_REPO_TOKEN}" ]; then
+    echo "COVERALLS_REPO_TOKEN environment variable must be defined to upload coverage results to coveralls."
+    exit 1
+fi
+if [ -n "${COVERALLS_SERVICE_NAME}" ]; then
+    cargo tarpaulin --ciserver "${COVERALLS_SERVICE_NAME}" --coveralls "${COVERALLS_REPO_TOKEN}" ${@}
+else
+    cargo tarpaulin --coveralls "${COVERALLS_REPO_TOKEN}" ${@}
+fi
+'''
+
+[tasks.coveralls-flow]
+description = "Runs the full coverage flow and uploads the results to coveralls."
+category = "Test"
+condition = { platforms = ["linux"] }
+dependencies = ["pre-coverage", "coveralls", "post-coverage"]
+
+[tasks.ci-coveralls-flow]
+description = "Runs the coverage flow and uploads the results to coveralls."
+category = "CI"
+condition = { platforms = [
+    "linux",
+], env_true = [
+    "CARGO_MAKE_CI",
+    "CARGO_MAKE_RUN_COVERALLS",
+] }
+run_task = "coveralls-flow"
