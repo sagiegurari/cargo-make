@@ -1178,6 +1178,10 @@ pub struct Task {
     pub workspace: Option<bool>,
     /// Optional plugin used to execute the task
     pub plugin: Option<String>,
+    /// Hook task to run before this task, overriding the global `before_each_task` hook. `false` disables it.
+    pub before_each_task: Option<TaskHook>,
+    /// Hook task to run after this task, overriding the global `after_each_task` hook. `false` disables it.
+    pub after_each_task: Option<TaskHook>,
     /// set to true to watch for file changes and invoke the task operation
     pub watch: Option<TaskWatchOptions>,
     /// if provided all condition values must be met in order for the task to be invoked (will not stop dependencies)
@@ -1196,6 +1200,10 @@ pub struct Task {
     pub env_files: Option<Vec<EnvFile>>,
     /// The env vars to setup before running the task commands
     pub env: Option<IndexMap<String, EnvValue>>,
+    /// Env var name to assign captured stdout to (#1212)
+    pub assign: Option<String>,
+    /// Matrix axes; task runs once per cartesian combination (#1283)
+    pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1393,6 +1401,28 @@ impl From<DependencyIdentifier> for TaskIdentifier {
         match val {
             DependencyIdentifier::Definition(identifier) => identifier,
             DependencyIdentifier::Name(name) => TaskIdentifier { name, path: None },
+        }
+    }
+}
+
+/// Per task hook definition. A task name overrides the global hook,
+/// while `false` disables the global hook for this task.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum TaskHook {
+    /// `false` disables the hook, `true` uses the global hook
+    Enabled(bool),
+    /// Name of the hook task to run instead of the global hook
+    Task(String),
+}
+
+impl TaskHook {
+    /// Resolves the hook task name to run, if any.
+    pub fn resolve(&self, global_hook: &Option<String>) -> Option<String> {
+        match self {
+            TaskHook::Enabled(false) => None,
+            TaskHook::Enabled(true) => global_hook.clone(),
+            TaskHook::Task(name) => Some(name.clone()),
         }
     }
 }
@@ -1602,6 +1632,18 @@ impl Task {
             self.plugin = None;
         }
 
+        if task.before_each_task.is_some() {
+            self.before_each_task = task.before_each_task.clone();
+        } else if override_values {
+            self.before_each_task = None;
+        }
+
+        if task.after_each_task.is_some() {
+            self.after_each_task = task.after_each_task.clone();
+        } else if override_values {
+            self.after_each_task = None;
+        }
+
         if task.watch.is_some() {
             self.watch = task.watch.clone();
         } else if override_values {
@@ -1648,6 +1690,18 @@ impl Task {
             self.env = task.env.clone();
         } else if override_values {
             self.env = None;
+        }
+
+        if task.assign.is_some() {
+            self.assign = task.assign.clone();
+        } else if override_values {
+            self.assign = None;
+        }
+
+        if task.matrix.is_some() {
+            self.matrix = task.matrix.clone();
+        } else if override_values {
+            self.matrix = None;
         }
 
         if task.cwd.is_some() {
@@ -1853,6 +1907,8 @@ impl Task {
                     extend: override_task.extend.clone(),
                     workspace: self.workspace,
                     plugin: override_task.plugin.clone(),
+                    before_each_task: override_task.before_each_task.clone(),
+                    after_each_task: override_task.after_each_task.clone(),
                     watch: override_task.watch.clone(),
                     condition: override_task.condition.clone(),
                     condition_script: override_task.condition_script.clone(),
@@ -1863,6 +1919,8 @@ impl Task {
                     force: override_task.force,
                     env_files: override_task.env_files.clone(),
                     env: override_task.env.clone(),
+                    assign: override_task.assign.clone(),
+                    matrix: override_task.matrix.clone(),
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2040,6 +2098,10 @@ pub struct PlatformOverrideTask {
     pub extend: Option<String>,
     /// Optional plugin used to execute the task
     pub plugin: Option<String>,
+    /// Hook task to run before this task, overriding the global `before_each_task` hook. `false` disables it.
+    pub before_each_task: Option<TaskHook>,
+    /// Hook task to run after this task, overriding the global `after_each_task` hook. `false` disables it.
+    pub after_each_task: Option<TaskHook>,
     /// set to true to watch for file changes and invoke the task operation
     pub watch: Option<TaskWatchOptions>,
     /// if provided all condition values must be met in order for the task to be invoked (will not stop dependencies)
@@ -2058,6 +2120,10 @@ pub struct PlatformOverrideTask {
     pub env_files: Option<Vec<EnvFile>>,
     /// The env vars to setup before running the task commands
     pub env: Option<IndexMap<String, EnvValue>>,
+    /// Env var name to assign captured stdout to (#1212)
+    pub assign: Option<String>,
+    /// Matrix axes; task runs once per cartesian combination (#1283)
+    pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2129,6 +2195,14 @@ impl PlatformOverrideTask {
 
             if self.watch.is_none() && task.watch.is_some() {
                 self.watch = task.watch.clone();
+            }
+
+            if self.assign.is_none() && task.assign.is_some() {
+                self.assign = task.assign.clone();
+            }
+
+            if self.matrix.is_none() && task.matrix.is_some() {
+                self.matrix = task.matrix.clone();
             }
 
             if self.condition.is_none() && task.condition.is_some() {
@@ -2307,6 +2381,10 @@ pub struct ConfigSection {
     pub end_task: Option<String>,
     /// The name of the task to run in case of any error during the invocation of the flow
     pub on_error_task: Option<String>,
+    /// Hook task to run before each public task
+    pub before_each_task: Option<String>,
+    /// Hook task to run after each public task
+    pub after_each_task: Option<String>,
     /// The name of the task which runs legacy migration flows
     pub legacy_migration_task: Option<String>,
     /// Additional profile names to load
@@ -2381,6 +2459,20 @@ impl ConfigSection {
                 ));
             }
 
+            if self.before_each_task.is_some() {
+                self.before_each_task = Some(get_namespaced_task_name(
+                    namespace,
+                    &self.before_each_task.clone().unwrap(),
+                ));
+            }
+
+            if self.after_each_task.is_some() {
+                self.after_each_task = Some(get_namespaced_task_name(
+                    namespace,
+                    &self.after_each_task.clone().unwrap(),
+                ));
+            }
+
             if self.legacy_migration_task.is_some() {
                 self.legacy_migration_task = Some(get_namespaced_task_name(
                     namespace,
@@ -2414,6 +2506,14 @@ impl ConfigSection {
 
         if extended.on_error_task.is_some() {
             self.on_error_task = extended.on_error_task.clone();
+        }
+
+        if extended.before_each_task.is_some() {
+            self.before_each_task = extended.before_each_task.clone();
+        }
+
+        if extended.after_each_task.is_some() {
+            self.after_each_task = extended.after_each_task.clone();
         }
 
         if extended.legacy_migration_task.is_some() {

@@ -17,7 +17,8 @@ mod mod_test;
 
 use crate::error::CargoMakeError;
 use crate::scriptengine;
-use crate::types::{FlowInfo, FlowState, InstallCrate, Task};
+use crate::toolchain::get_channel;
+use crate::types::{FlowInfo, FlowState, InstallCrate, Task, ToolchainSpecifier};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -47,6 +48,19 @@ fn get_cargo_plugin_info_from_command(task_config: &Task) -> Option<(String, Str
     }
 }
 
+fn resolve_toolchain(
+    toolchain: Option<ToolchainSpecifier>,
+    default_channel: Option<String>,
+) -> Option<ToolchainSpecifier> {
+    match toolchain {
+        Some(ref specifier) if !get_channel(specifier).trim().is_empty() => toolchain,
+        _ => default_channel
+            .map(|channel| channel.trim().to_string())
+            .filter(|channel| !channel.is_empty())
+            .map(ToolchainSpecifier::Simple),
+    }
+}
+
 fn get_first_command_arg(task_config: &Task) -> Option<String> {
     match task_config.args {
         Some(ref args) => {
@@ -73,7 +87,10 @@ pub(crate) fn install(
 
     let validate = !task_config.should_ignore_errors();
 
-    let toolchain = task_config.toolchain.clone();
+    let toolchain = resolve_toolchain(
+        task_config.toolchain.clone(),
+        std::env::var("CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN").ok(),
+    );
 
     let mut install_crate = task_config.install_crate.clone();
     if matches!(install_crate, Some(InstallCrate::Enabled(true))) {

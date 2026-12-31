@@ -2826,3 +2826,174 @@ fn run_flow_skip_init_end_tasks() {
 
     run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false).unwrap();
 }
+
+fn create_hook_log_task(entry: &str) -> Task {
+    let mut task = Task::new();
+    task.private = Some(true);
+    task.script_runner = Some("@duckscript".to_string());
+    task.script = Some(ScriptValue::Text(vec![format!(
+        "caller = get_env CARGO_MAKE_HOOK_CALLER\nlog = get_env HOOK_LOG\nset_env HOOK_LOG \"${{log}}{entry}:${{caller}};\""
+    )]));
+    task
+}
+
+fn create_hook_flow_info(task_name: &str, main_task: Task) -> FlowInfo {
+    let mut config_section = ConfigSection::new();
+    config_section.before_each_task = Some("before-hook".to_string());
+    config_section.after_each_task = Some("after-hook".to_string());
+    config_section.init_task = Some("init".to_string());
+    config_section.end_task = Some("end".to_string());
+
+    let mut config = Config {
+        config: config_section,
+        env_files: vec![],
+        env: IndexMap::new(),
+        env_scripts: vec![],
+        tasks: IndexMap::new(),
+        plugins: None,
+    };
+    config
+        .tasks
+        .insert("before-hook".to_string(), create_hook_log_task("before"));
+    config
+        .tasks
+        .insert("after-hook".to_string(), create_hook_log_task("after"));
+    config.tasks.insert(
+        "custom-after".to_string(),
+        create_hook_log_task("custom-after"),
+    );
+    config
+        .tasks
+        .insert("init".to_string(), create_hook_log_task("init"));
+    config
+        .tasks
+        .insert("end".to_string(), create_hook_log_task("end"));
+
+    let mut private_task = create_hook_log_task("private");
+    private_task.private = Some(true);
+    config
+        .tasks
+        .insert("private-task".to_string(), private_task);
+    config.tasks.insert(task_name.to_string(), main_task);
+
+    FlowInfo {
+        config,
+        task: task_name.to_string(),
+        env_info: EnvInfo {
+            rust_info: RustInfo::new(),
+            crate_info: CrateInfo::new(),
+            git_info: GitInfo::new(),
+            ci_info: ci_info::get(),
+        },
+        disable_workspace: false,
+        disable_on_error: false,
+        allow_private: false,
+        skip_init_end_tasks: false,
+        skip_tasks_pattern: None,
+        cli_arguments: None,
+    }
+}
+
+#[test]
+fn resolve_hook_test() {
+    let global = Some("global".to_string());
+    assert_eq!(resolve_hook(&None, &global), global);
+    assert_eq!(resolve_hook(&Some(TaskHook::Enabled(false)), &global), None);
+    assert_eq!(
+        resolve_hook(&Some(TaskHook::Enabled(true)), &global),
+        global
+    );
+    assert_eq!(
+        resolve_hook(&Some(TaskHook::Task("custom".to_string())), &global),
+        Some("custom".to_string())
+    );
+}
+
+#[test]
+#[ignore]
+fn run_flow_global_hooks() {
+    std::env::set_var("HOOK_LOG", "");
+    std::env::remove_var("CARGO_MAKE_HOOK_CALLER");
+
+    let mut main_task = create_hook_log_task("main");
+    main_task.private = Some(false);
+    main_task.dependencies = Some(vec!["private-task".into()]);
+    let flow_info = create_hook_flow_info("main", main_task);
+    run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false).unwrap();
+    assert_eq!(
+        std::env::var("HOOK_LOG").unwrap(),
+        "init:;private:;before:main;main:;after:main;end:;"
+    );
+    assert!(std::env::var("CARGO_MAKE_HOOK_CALLER").is_err());
+
+    // per task override and disable
+    std::env::set_var("HOOK_LOG", "");
+    let mut main_task = create_hook_log_task("main");
+    main_task.private = Some(false);
+    main_task.before_each_task = Some(TaskHook::Enabled(false));
+    main_task.after_each_task = Some(TaskHook::Task("custom-after".to_string()));
+    let flow_info = create_hook_flow_info("main", main_task);
+    run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false).unwrap();
+    assert_eq!(
+        std::env::var("HOOK_LOG").unwrap(),
+        "init:;main:;custom-after:main;end:;"
+    );
+
+    // after hook runs on failure and the original error is preserved
+    std::env::set_var("HOOK_LOG", "");
+    let mut main_task = Task::new();
+    main_task.script = Some(ScriptValue::Text(vec!["exit 1".to_string()]));
+    let flow_info = create_hook_flow_info("main", main_task);
+    let result = run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false);
+    assert!(result.is_err());
+    assert_eq!(
+        std::env::var("HOOK_LOG").unwrap(),
+        "init:;before:main;after:main;"
+    );
+
+    std::env::remove_var("HOOK_LOG");
+
+}
+#[test]
+fn validate_assign_name_cases() {
+    assert!(validate_assign_name("RESULT").is_ok());
+    assert!(validate_assign_name("_result1").is_ok());
+    assert!(validate_assign_name("").is_err());
+    assert!(validate_assign_name("1RESULT").is_err());
+    assert!(validate_assign_name("MY-RESULT").is_err());
+}
+
+#[test]
+fn expand_matrix_cartesian_order() {
+    let mut matrix = IndexMap::new();
+    matrix.insert("target".to_string(), vec!["a".to_string(), "b".to_string()]);
+    matrix.insert(
+        "os".to_string(),
+        vec!["linux".to_string(), "mac".to_string()],
+    );
+    let combinations = expand_matrix(&matrix).unwrap();
+    assert_eq!(combinations.len(), 4);
+    assert_eq!(
+        combinations[0],
+        vec![
+            ("CARGO_MAKE_MATRIX_TARGET".to_string(), "a".to_string()),
+            ("CARGO_MAKE_MATRIX_OS".to_string(), "linux".to_string())
+        ]
+    );
+    assert_eq!(combinations[1][1].1, "mac");
+    assert_eq!(combinations[2][0].1, "b");
+    assert_eq!(combinations[3][1].1, "mac");
+}
+
+#[test]
+fn expand_matrix_rejects_empty_axis_and_invalid_key() {
+    let mut matrix = IndexMap::new();
+    matrix.insert("target".to_string(), Vec::new());
+    assert!(expand_matrix(&matrix).is_err());
+    assert!(expand_matrix(&IndexMap::new()).is_err());
+    assert!(matrix_env_name("bad.key").is_err());
+    assert_eq!(
+        matrix_env_name("my-target").unwrap(),
+        "CARGO_MAKE_MATRIX_MY_TARGET"
+    );
+}

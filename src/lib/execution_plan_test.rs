@@ -1221,6 +1221,8 @@ fn create_platform_disabled() {
 
     let mut task = Task::new();
     task.linux = Some(PlatformOverrideTask {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1229,6 +1231,8 @@ fn create_platform_disabled() {
         deprecated: None,
         extend: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         watch: Some(TaskWatchOptions::Boolean(false)),
         condition: None,
         condition_script: None,
@@ -1252,6 +1256,8 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.windows = Some(PlatformOverrideTask {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1260,6 +1266,8 @@ fn create_platform_disabled() {
         deprecated: None,
         extend: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         watch: Some(TaskWatchOptions::Boolean(false)),
         condition: None,
         condition_script: None,
@@ -1283,6 +1291,8 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.mac = Some(PlatformOverrideTask {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1291,6 +1301,8 @@ fn create_platform_disabled() {
         deprecated: None,
         extend: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         watch: Some(TaskWatchOptions::Boolean(false)),
         condition: None,
         condition_script: None,
@@ -1314,6 +1326,8 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.freebsd = Some(PlatformOverrideTask {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1322,6 +1336,8 @@ fn create_platform_disabled() {
         deprecated: None,
         extend: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         watch: Some(TaskWatchOptions::Boolean(false)),
         condition: None,
         condition_script: None,
@@ -1560,6 +1576,8 @@ fn get_normalized_task_multi_extend() {
     task1.args = Some(vec!["1".to_string()]);
 
     let platform_task = PlatformOverrideTask {
+        assign: None,
+        matrix: None,
         clear: None,
         description: None,
         category: None,
@@ -1568,6 +1586,8 @@ fn get_normalized_task_multi_extend() {
         deprecated: None,
         extend: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         watch: None,
         condition: None,
         condition_script: None,

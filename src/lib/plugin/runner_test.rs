@@ -442,6 +442,8 @@ fn run_task_invoked_valid() {
     let mut env = IndexMap::new();
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -450,6 +452,8 @@ fn run_task_invoked_valid() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("test_plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(true),
         deprecated: Some(DeprecationInfo::Boolean(true)),

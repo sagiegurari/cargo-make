@@ -1815,6 +1815,8 @@ fn task_extend_both_have_misc_data() {
     base.script = Some(ScriptValue::Text(vec!["1".to_string(), "2".to_string()]));
 
     let extended = Task {
+        assign: None,
+        matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         command: None,
@@ -1822,6 +1824,8 @@ fn task_extend_both_have_misc_data() {
         category: None,
         workspace: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(true),
         deprecated: Some(DeprecationInfo::Message("extended".to_string())),
@@ -1927,6 +1931,8 @@ fn task_extend_both_have_misc_data() {
 #[test]
 fn task_extend_extended_have_all_fields() {
     let mut base = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate1".to_string())),
         command: Some("test1".to_string()),
@@ -1934,6 +1940,8 @@ fn task_extend_extended_have_all_fields() {
         category: None,
         workspace: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(false),
         private: Some(true),
         deprecated: Some(DeprecationInfo::Boolean(true)),
@@ -1977,6 +1985,8 @@ fn task_extend_extended_have_all_fields() {
     let mut env = IndexMap::new();
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
     let extended = Task {
+        assign: None,
+        matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -1985,6 +1995,8 @@ fn task_extend_extended_have_all_fields() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: Some(DeprecationInfo::Boolean(false)),
@@ -2038,6 +2050,8 @@ fn task_extend_extended_have_all_fields() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2049,6 +2063,8 @@ fn task_extend_extended_have_all_fields() {
             deprecated: Some(DeprecationInfo::Boolean(false)),
             extend: Some("extended".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2091,6 +2107,8 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2102,6 +2120,8 @@ fn task_extend_extended_have_all_fields() {
             deprecated: Some(DeprecationInfo::Boolean(false)),
             extend: Some("extended".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2144,6 +2164,8 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2155,6 +2177,8 @@ fn task_extend_extended_have_all_fields() {
             deprecated: Some(DeprecationInfo::Boolean(false)),
             extend: Some("extended".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2197,6 +2221,8 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2208,6 +2234,8 @@ fn task_extend_extended_have_all_fields() {
             deprecated: Some(DeprecationInfo::Boolean(false)),
             extend: Some("extended".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2353,6 +2381,8 @@ fn task_extend_extended_have_all_fields() {
 fn task_extend_clear_with_no_data() {
     let env = IndexMap::new();
     let mut base = Task {
+        assign: None,
+        matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -2361,6 +2391,8 @@ fn task_extend_clear_with_no_data() {
         category: Some("category".to_string()),
         workspace: Some(false),
         plugin: Some("base".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: Some(DeprecationInfo::Boolean(true)),
@@ -2414,6 +2446,8 @@ fn task_extend_clear_with_no_data() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2425,6 +2459,8 @@ fn task_extend_clear_with_no_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("base".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2467,6 +2503,8 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2478,6 +2516,8 @@ fn task_extend_clear_with_no_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("base".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2520,6 +2560,8 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2531,6 +2573,8 @@ fn task_extend_clear_with_no_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("base".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2573,6 +2617,8 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2584,6 +2630,8 @@ fn task_extend_clear_with_no_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("base".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2681,6 +2729,8 @@ fn task_extend_clear_with_all_data() {
 
     let env = IndexMap::new();
     let extended = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -2689,6 +2739,8 @@ fn task_extend_clear_with_all_data() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(false),
         deprecated: Some(DeprecationInfo::Boolean(true)),
@@ -2742,6 +2794,8 @@ fn task_extend_clear_with_all_data() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2753,6 +2807,8 @@ fn task_extend_clear_with_all_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2795,6 +2851,8 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2806,6 +2864,8 @@ fn task_extend_clear_with_all_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2848,6 +2908,8 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2859,6 +2921,8 @@ fn task_extend_clear_with_all_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -2901,6 +2965,8 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -2912,6 +2978,8 @@ fn task_extend_clear_with_all_data() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("base".to_string()),
             plugin: Some("plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -3041,6 +3109,8 @@ fn task_get_alias_platform_defined() {
 #[test]
 fn task_get_normalized_task_undefined() {
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(false),
         alias: Some("alias".to_string()),
         linux_alias: Some("linux".to_string()),
@@ -3083,6 +3153,8 @@ fn task_get_normalized_task_undefined() {
         category: Some("category".to_string()),
         workspace: Some(false),
         plugin: Some("bplugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         linux: None,
         windows: None,
         mac: None,
@@ -3182,6 +3254,8 @@ fn task_get_normalized_task_with_override_no_clear() {
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3198,6 +3272,8 @@ fn task_get_normalized_task_with_override_no_clear() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(false),
         private: Some(true),
         deprecated: None,
@@ -3243,6 +3319,8 @@ fn task_get_normalized_task_with_override_no_clear() {
         dependencies: Some(vec!["1".into()]),
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: None,
             description: None,
             category: None,
@@ -3254,6 +3332,8 @@ fn task_get_normalized_task_with_override_no_clear() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("linux".to_string()),
             plugin: Some("linux_plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -3419,6 +3499,8 @@ fn task_get_normalized_task_with_override_clear_false() {
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3435,6 +3517,8 @@ fn task_get_normalized_task_with_override_clear_false() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(false),
         private: Some(true),
         deprecated: Some(DeprecationInfo::Boolean(false)),
@@ -3480,6 +3564,8 @@ fn task_get_normalized_task_with_override_clear_false() {
         dependencies: Some(vec!["1".into()]),
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -3490,6 +3576,8 @@ fn task_get_normalized_task_with_override_clear_false() {
             deprecated: Some(DeprecationInfo::Boolean(true)),
             extend: Some("linux".to_string()),
             plugin: Some("linux_plugin".to_string()),
+            before_each_task: None,
+            after_each_task: None,
             watch: Some(TaskWatchOptions::Boolean(false)),
             condition: Some(TaskCondition {
                 condition_type: None,
@@ -3660,6 +3748,8 @@ fn task_get_normalized_task_with_override_clear_false() {
 #[cfg(target_os = "linux")]
 fn task_get_normalized_task_with_override_clear_false_partial_override() {
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3720,7 +3810,11 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         category: None,
         workspace: None,
         plugin: None,
+        before_each_task: None,
+        after_each_task: None,
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -3732,6 +3826,8 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
             deprecated: None,
             extend: None,
             plugin: None,
+            before_each_task: None,
+            after_each_task: None,
             watch: None,
             condition: None,
             condition_script: None,
@@ -3845,6 +3941,8 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
 #[cfg(target_os = "linux")]
 fn task_get_normalized_task_with_override_clear_true() {
     let mut task = Task {
+        assign: None,
+        matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3905,7 +4003,11 @@ fn task_get_normalized_task_with_override_clear_true() {
         category: Some("category".to_string()),
         workspace: Some(false),
         plugin: Some("plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         linux: Some(PlatformOverrideTask {
+            assign: None,
+            matrix: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -3917,6 +4019,8 @@ fn task_get_normalized_task_with_override_clear_true() {
             deprecated: None,
             extend: None,
             plugin: None,
+            before_each_task: None,
+            after_each_task: None,
             watch: None,
             condition: None,
             condition_script: None,
