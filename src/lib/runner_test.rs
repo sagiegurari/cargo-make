@@ -2826,3 +2826,47 @@ fn run_flow_skip_init_end_tasks() {
 
     run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false).unwrap();
 }
+
+#[test]
+fn validate_assign_name_cases() {
+    assert!(validate_assign_name("RESULT").is_ok());
+    assert!(validate_assign_name("_result1").is_ok());
+    assert!(validate_assign_name("").is_err());
+    assert!(validate_assign_name("1RESULT").is_err());
+    assert!(validate_assign_name("MY-RESULT").is_err());
+}
+
+#[test]
+fn expand_matrix_cartesian_order() {
+    let mut matrix = IndexMap::new();
+    matrix.insert("target".to_string(), vec!["a".to_string(), "b".to_string()]);
+    matrix.insert(
+        "os".to_string(),
+        vec!["linux".to_string(), "mac".to_string()],
+    );
+    let combinations = expand_matrix(&matrix).unwrap();
+    assert_eq!(combinations.len(), 4);
+    assert_eq!(
+        combinations[0],
+        vec![
+            ("CARGO_MAKE_MATRIX_TARGET".to_string(), "a".to_string()),
+            ("CARGO_MAKE_MATRIX_OS".to_string(), "linux".to_string())
+        ]
+    );
+    assert_eq!(combinations[1][1].1, "mac");
+    assert_eq!(combinations[2][0].1, "b");
+    assert_eq!(combinations[3][1].1, "mac");
+}
+
+#[test]
+fn expand_matrix_rejects_empty_axis_and_invalid_key() {
+    let mut matrix = IndexMap::new();
+    matrix.insert("target".to_string(), Vec::new());
+    assert!(expand_matrix(&matrix).is_err());
+    assert!(expand_matrix(&IndexMap::new()).is_err());
+    assert!(matrix_env_name("bad.key").is_err());
+    assert_eq!(
+        matrix_env_name("my-target").unwrap(),
+        "CARGO_MAKE_MATRIX_MY_TARGET"
+    );
+}

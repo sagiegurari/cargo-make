@@ -1,10 +1,15 @@
 ## CHANGELOG
 
-### v0.38.4 (2026-12-31)
+### Unreleased
 
 * Bug Fix: install-rustfmt/clippy/rust-src/rls now respect CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN, installer falls back to it when task toolchain is missing/empty, and empty channel no longer passes --toolchain to rustup #1068
 
+* Enhancement: Capture task/script stdout into an env var for later tasks via `assign = "RESULT"` #1212
+* Enhancement: Matrix task fan-out via `matrix = { target = [...], os = [...] }`, running sequentially per cartesian combination with `CARGO_MAKE_MATRIX_<KEY>` env vars and fail-fast on error #1283
+
 ### v0.38.3 (2026-12-31)
+
+* Enhancement: Skip crate/git/rust env info for all workspace members via CARGO_MAKE_SKIP_CRATE_ENV_INFO, CARGO_MAKE_SKIP_GIT_ENV_INFO and CARGO_MAKE_SKIP_RUST_ENV_INFO set in the workspace root; the root still gathers the info for the member fan-out and a member can opt back in with an explicit skip_*_env_info = false config #1254
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
 * Bug Fix: Env vars using values defined only in a profile are now set after the profile env blocks #985 (thanks @Claniel)
