@@ -2952,6 +2952,8 @@ fn run_flow_global_hooks() {
     );
 
     std::env::remove_var("HOOK_LOG");
+
+}
 #[test]
 fn validate_assign_name_cases() {
     assert!(validate_assign_name("RESULT").is_ok());
