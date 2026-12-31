@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Bug Fix: Duckscript variables are now refreshed with environment variables added, changed or removed by a task invoked synchronously via cm_run_task (for example via its env block or env_files), while preserving script-local variables #1285
 * Bug Fix: install-rustfmt/clippy/rust-src/rls now respect CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN, installer falls back to it when task toolchain is missing/empty, and empty channel no longer passes --toolchain to rustup #1068
 
 * Enhancement: Capture task/script stdout into an env var for later tasks via `assign = "RESULT"` #1212

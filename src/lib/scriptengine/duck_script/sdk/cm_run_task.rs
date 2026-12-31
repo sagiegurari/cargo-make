@@ -8,8 +8,36 @@ use crate::runner;
 use crate::types::{FlowInfo, FlowState};
 use duckscript::types::command::{Command, CommandInvocationContext, CommandResult};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::thread;
+
+/// Refreshes the duckscript context variables with the environment changes
+/// made while running a task synchronously via `cm_run_task`.
+///
+/// Only variables which were added, changed or removed in the environment
+/// during the task run are updated, so script-local variables (including
+/// variables shadowing an unchanged environment variable) are preserved.
+/// A script-local variable is only overwritten when the task changed the
+/// environment variable with the same name, and only removed when it still
+/// holds the value of the removed environment variable.
+fn refresh_context_variables(
+    variables: &mut HashMap<String, String>,
+    env_before: &HashMap<String, String>,
+    env_after: &HashMap<String, String>,
+) {
+    for (key, value) in env_after {
+        if env_before.get(key) != Some(value) {
+            variables.insert(key.clone(), value.clone());
+        }
+    }
+
+    for (key, value) in env_before {
+        if !env_after.contains_key(key) && variables.get(key) == Some(value) {
+            variables.remove(key);
+        }
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct CommandImpl {
@@ -54,9 +82,18 @@ impl Command for CommandImpl {
                         )
                     });
                 } else {
-                    if let Err(e) = runner::run_flow(&sub_flow_info, self.flow_state.clone(), true)
-                    {
-                        return CommandResult::Error(e.to_string());
+                    let env_before: HashMap<String, String> =
+                        envmnt::vars().into_iter().collect();
+
+                    let result =
+                        runner::run_flow(&sub_flow_info, self.flow_state.clone(), true);
+
+                    let env_after: HashMap<String, String> =
+                        envmnt::vars().into_iter().collect();
+                    refresh_context_variables(context.variables, &env_before, &env_after);
+
+                    if let Err(error) = result {
+                        return CommandResult::Error(error.to_string());
                     }
                 }
 
