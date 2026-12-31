@@ -1,6 +1,8 @@
 use super::*;
 use crate::test;
-use crate::types::{InstallCrateInfo, InstallRustupComponentInfo, ScriptValue, TestArg};
+use crate::types::{
+    InstallCrateInfo, InstallRustupComponentInfo, ScriptValue, TestArg, ToolchainSpecifier,
+};
 
 #[test]
 fn get_cargo_plugin_info_from_command_no_command() {
@@ -301,4 +303,38 @@ fn install_script_error_ignore_errors() {
         Rc::new(RefCell::new(FlowState::new())),
     )
     .unwrap();
+}
+
+#[test]
+fn resolve_toolchain_task_value_wins_over_env_fallback() {
+    let toolchain = resolve_toolchain(
+        Some(ToolchainSpecifier::Simple("nightly".to_string())),
+        Some("stable".to_string()),
+    );
+    assert!(matches!(toolchain, Some(ToolchainSpecifier::Simple(channel)) if channel == "nightly"));
+}
+
+#[test]
+fn resolve_toolchain_env_fallback_when_task_missing() {
+    let toolchain = resolve_toolchain(None, Some("nightly".to_string()));
+    assert!(matches!(toolchain, Some(ToolchainSpecifier::Simple(channel)) if channel == "nightly"));
+}
+
+#[test]
+fn resolve_toolchain_env_fallback_when_task_channel_empty() {
+    let toolchain = resolve_toolchain(
+        Some(ToolchainSpecifier::Simple(String::new())),
+        Some("nightly".to_string()),
+    );
+    assert!(matches!(toolchain, Some(ToolchainSpecifier::Simple(channel)) if channel == "nightly"));
+}
+
+#[test]
+fn resolve_toolchain_none_when_task_and_env_empty() {
+    assert!(resolve_toolchain(
+        Some(ToolchainSpecifier::Simple(String::new())),
+        Some(String::new())
+    )
+    .is_none());
+    assert!(resolve_toolchain(None, None).is_none());
 }

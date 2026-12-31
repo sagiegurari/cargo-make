@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### v0.38.4 (2026-12-31)
+
+* Bug Fix: install-rustfmt/clippy/rust-src/rls now respect CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN, installer falls back to it when task toolchain is missing/empty, and empty channel no longer passes --toolchain to rustup #1068
+
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
