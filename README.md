@@ -68,7 +68,7 @@
         * [Workspace Emulation](#usage-workspace-emulation)
     * [Toolchain](#usage-toolchain)
     * [Init and End tasks](#usage-init-end-tasks)
-        * [Global Task Hooks](#usage-global-task-hooks)
+      * [Global Task Hooks](#usage-global-task-hooks)
     * [Catching Errors](#usage-catching-errors)
     * [Cargo Alias Tasks](#usage-cargo-alias-tasks)
     * [Profiles](#usage-profiles)
@@ -1829,6 +1829,7 @@ args = ["version is ${RESULT}"]
 ```
 
 `assign` works for `command` tasks and for external script runners (for example `@shell`, `@rust` and generic runners). In-process duckscript tasks can set environment variables directly instead.
+
 <a name="usage-matrix-tasks"></a>
 ### Matrix Tasks
 
