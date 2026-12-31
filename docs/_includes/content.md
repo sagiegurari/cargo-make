@@ -1693,6 +1693,7 @@ args = ["version is ${RESULT}"]
 ```
 
 `assign` works for `command` tasks and for external script runners (for example `@shell`, `@rust` and generic runners). In-process duckscript tasks can set environment variables directly instead.
+
 <a name="usage-matrix-tasks"></a>
 ### Matrix Tasks
 
