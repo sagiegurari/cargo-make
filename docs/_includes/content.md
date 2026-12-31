@@ -3278,10 +3278,17 @@ The following are some of the main flows that can be used without any need of an
 * **build-flow** - Runs full cycle of build, tests, security checks, dependencies up to date validations, and documentation generation.<br>This flow can be used to make sure your project is fully tested and up to date.
 * **coverage-flow** - Creates coverage report from all unit and integration tests (not supported on windows). By default cargo-make uses kcov for code coverage; however, additional unsupported implementations are defined.
 * **codecov-flow** - Runs the coverage-flow and uploads the coverage results to codecov (not supported on windows).
+* **coveralls-flow** - Runs coverage using tarpaulin and uploads the coverage results to coveralls (linux only, requires the `COVERALLS_REPO_TOKEN` environment variable to be defined).
 
 <a name="usage-predefined-flows-coverage"></a>
 #### Coverage
 cargo-make has built in support for multiple coverage tasks.<br>
+In order to publish coverage results to [coveralls](https://coveralls.io), run the **coveralls-flow** task (linux only).<br>
+It runs coverage using tarpaulin (installed if missing) and uploads the results to coveralls.<br>
+The **COVERALLS_REPO_TOKEN** environment variable must be defined with your coveralls repository token.<br>
+Optionally, the **COVERALLS_SERVICE_NAME** environment variable can be defined with the CI service name to be passed to tarpaulin via its --ciserver flag; otherwise tarpaulin will try to infer it.<br>
+In CI builds, the coveralls flow is part of the **ci-flow** and will only run if the **CARGO_MAKE_RUN_COVERALLS** environment variable is defined as "true".<br>
+To disable the coveralls upload, define the **CARGO_MAKE_SKIP_COVERALLS** environment variable.<br>
 Switching between them without modifying the flows is done by setting the coverage provider name in the **`CARGO_MAKE_COVERAGE_PROVIDER`** environment variable as follows:
 
 ```toml
