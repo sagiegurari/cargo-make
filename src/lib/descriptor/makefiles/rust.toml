@@ -194,6 +194,7 @@ dependencies = ["delete-lock", "dev-test-flow"]
 [tasks.install-rustfmt]
 description = "Installs cargo rustfmt plugin."
 category = "Development"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 env.CFG_RELEASE = { value = "${CARGO_MAKE_RUST_VERSION}", condition = { env_not_set = [
   "CFG_RELEASE",
 ] } }
@@ -740,6 +741,7 @@ dependencies = ["pre-typos", "typos", "post-typos"]
 [tasks.install-clippy-any]
 description = "Installs the latest clippy code linter via cargo install via rustup or directly from github."
 category = "Test"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 condition = { channels = ["nightly"] }
 ignore_errors = true
 install_crate = { crate_name = "clippy", rustup_component_name = "clippy", binary = "cargo-clippy", test_arg = "--help" }
@@ -753,12 +755,14 @@ args = ["clippy", "--help"]
 [tasks.install-clippy-rustup]
 description = "Installs the clippy code linter via rustup."
 category = "Test"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 ignore_errors = true
 install_crate = { rustup_component_name = "clippy", binary = "cargo-clippy", test_arg = "--help" }
 
 [tasks.install-clippy]
 description = "Installs the clippy code linter."
 category = "Test"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 run_task = [{ name = ["install-clippy-any", "install-clippy-rustup"] }]
 
 [tasks.pre-clippy]
@@ -1025,11 +1029,13 @@ run_task = "do-on-members"
 [tasks.install-rust-src]
 description = "Installs rust-src rustup component."
 category = "Tools"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 install_crate = { rustup_component_name = "rust-src" }
 
 [tasks.install-rls]
 description = "Installs rust Language server rustup component."
 category = "Tools"
+toolchain = "${CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN}"
 install_crate = { rustup_component_name = "rls-preview", binary = "rls", test_arg = "--help" }
 
 [tasks.zip-release-ci-flow]

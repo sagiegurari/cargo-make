@@ -2400,6 +2400,26 @@ args = ["--version"]
 The task will fail when the toolchain is either not installed or the existing version is smaller
 than the specified **min_version**.
 
+The built-in **install-rustfmt**, **install-clippy**, **install-rust-src** and **install-rls** tasks use the **CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN** environment variable as their toolchain, so setting it (for example to **nightly**) also installs those rustup components for that toolchain. The same environment variable is used as a fallback by the installer for any task without a toolchain (or with an empty channel).<br>
+To use a different toolchain for a specific installation task, override it in your makefile:
+
+```toml
+[tasks.install-rustfmt]
+toolchain = "nightly"
+
+[tasks.install-clippy-any]
+toolchain = "nightly"
+
+[tasks.install-clippy-rustup]
+toolchain = "nightly"
+
+[tasks.install-rust-src]
+toolchain = "nightly"
+
+[tasks.install-rls]
+toolchain = "nightly"
+```
+
 <a name="usage-init-end-tasks"></a>
 ### Init and End tasks
 Every task or flow that is executed by the cargo-make has additional 2 tasks.<br>
