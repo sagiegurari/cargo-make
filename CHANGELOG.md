@@ -3,6 +3,7 @@
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
+* Bug Fix: Env vars using values defined only in a profile are now set after the profile env blocks #985 (thanks @Claniel)
 * Maintenance: Fix clippy useless_vec warnings
 
 ### v0.38.2 (2026-12-30)
