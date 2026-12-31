@@ -1198,6 +1198,8 @@ pub struct Task {
     pub env: Option<IndexMap<String, EnvValue>>,
     /// Env var name to assign captured stdout to (#1212)
     pub assign: Option<String>,
+    /// Matrix axes; task runs once per cartesian combination (#1283)
+    pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1658,6 +1660,12 @@ impl Task {
             self.assign = None;
         }
 
+        if task.matrix.is_some() {
+            self.matrix = task.matrix.clone();
+        } else if override_values {
+            self.matrix = None;
+        }
+
         if task.cwd.is_some() {
             self.cwd = task.cwd.clone();
         } else if override_values {
@@ -1872,6 +1880,7 @@ impl Task {
                     env_files: override_task.env_files.clone(),
                     env: override_task.env.clone(),
                     assign: override_task.assign.clone(),
+                    matrix: override_task.matrix.clone(),
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2069,6 +2078,8 @@ pub struct PlatformOverrideTask {
     pub env: Option<IndexMap<String, EnvValue>>,
     /// Env var name to assign captured stdout to (#1212)
     pub assign: Option<String>,
+    /// Matrix axes; task runs once per cartesian combination (#1283)
+    pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2144,6 +2155,10 @@ impl PlatformOverrideTask {
 
             if self.assign.is_none() && task.assign.is_some() {
                 self.assign = task.assign.clone();
+            }
+
+            if self.matrix.is_none() && task.matrix.is_some() {
+                self.matrix = task.matrix.clone();
             }
 
             if self.condition.is_none() && task.condition.is_some() {
