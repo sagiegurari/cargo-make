@@ -3408,7 +3408,20 @@ skip_crate_env_info = true
 
 When running in a rust workspace, you can disable some of the features in the member makefiles.<br>
 For example, if the members are in the same git repo as the entire project, you can add **skip_git_env_info** in the members
-makefiles and they will still have the environment variables setup from the parent process.
+makefiles and they will still have the environment variables setup from the parent process.<br>
+Instead of editing every member makefile, you can set the matching environment variables once in the workspace root makefile:
+
+```toml
+[env]
+CARGO_MAKE_SKIP_CRATE_ENV_INFO = true
+CARGO_MAKE_SKIP_GIT_ENV_INFO = true
+CARGO_MAKE_SKIP_RUST_ENV_INFO = true
+```
+
+The workspace root still gathers the env info (it is needed, for example, to fan out to the workspace members),
+and the members inherit both the gathered environment variables and the skip flags, so they skip gathering them again.<br>
+A member can opt back in by explicitly setting the matching config value to false, for example **skip_git_env_info = false**,
+which overrides the inherited environment variable.
 
 For tasks that can be skipped in case no input file has been modified, see the [Running Tasks Only If Sources Changed](#usage-running-tasks-only-if-sources-changed) section.
 

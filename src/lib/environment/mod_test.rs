@@ -2077,3 +2077,50 @@ fn format_utc_date_time_known() {
         ("2026-12-28".to_string(), "12:34:56".to_string())
     );
 }
+
+#[test]
+fn resolve_skip_env_info_workspace_root_ignores_env() {
+    // The workspace root must gather env info for the fan-out to members,
+    // even when the skip env vars are already set.
+    assert!(!resolve_skip_env_info(None, true, false));
+}
+
+#[test]
+fn resolve_skip_env_info_member_inherits_env() {
+    assert!(resolve_skip_env_info(None, true, true));
+    assert!(!resolve_skip_env_info(None, false, true));
+}
+
+#[test]
+fn resolve_skip_env_info_member_config_false_overrides_env() {
+    assert!(!resolve_skip_env_info(Some(false), true, true));
+}
+
+#[test]
+fn resolve_skip_env_info_config_true_always_skips() {
+    assert!(resolve_skip_env_info(Some(true), false, false));
+    assert!(resolve_skip_env_info(Some(true), false, true));
+    assert!(!resolve_skip_env_info(Some(false), false, false));
+}
+
+#[test]
+fn cli_env_value_finds_workspace_member_marker() {
+    let cli_env = vec![
+        "CARGO_MAKE_SKIP_CRATE_ENV_INFO=true".to_string(),
+        "CARGO_MAKE_CRATE_CURRENT_WORKSPACE_MEMBER=member1".to_string(),
+    ];
+
+    assert_eq!(
+        cli_env_value(Some(&cli_env), "CARGO_MAKE_CRATE_CURRENT_WORKSPACE_MEMBER"),
+        Some("member1")
+    );
+    assert_eq!(
+        cli_env_value(Some(&cli_env), "CARGO_MAKE_SKIP_CRATE_ENV_INFO"),
+        Some("true")
+    );
+    assert_eq!(
+        cli_env_value(Some(&cli_env), "CARGO_MAKE_SKIP_GIT_ENV_INFO"),
+        None
+    );
+    assert_eq!(cli_env_value(None, "CARGO_MAKE_SKIP_GIT_ENV_INFO"), None);
+}
