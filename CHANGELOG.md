@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### Unreleased
+
+* Bug Fix: Duckscript variables are now refreshed with environment variables added, changed or removed by a task invoked synchronously via cm_run_task (for example via its env block or env_files), while preserving script-local variables #1285
+
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249

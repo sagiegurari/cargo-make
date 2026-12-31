@@ -151,20 +151,35 @@ fn cm_run_task_error() {
 
 #[test]
 fn cm_run_task_refresh_context_variables() {
-envmnt::remove("CM_RUN_TASK_REFRESH_NEW");
-envmnt::set("CM_RUN_TASK_REFRESH_CHANGED", "before");
-envmnt::set("CM_RUN_TASK_REFRESH_REMOVED", "removed");
-envmnt::set("CM_RUN_TASK_REFRESH_UNCHANGED", "env");
-let mut flow_info = test::create_empty_flow_info();
-let mut task = Task::new();
-let mut env = task.env.clone().unwrap_or_default();
-env.insert("CM_RUN_TASK_REFRESH_NEW".to_string(), EnvValue::Value("new".to_string()));
-env.insert("CM_RUN_TASK_REFRESH_CHANGED".to_string(), EnvValue::Value("after".to_string()));
-task.env = Some(env);
-task.script_runner = Some("@duckscript".to_string());
-task.script = Some(ScriptValue::Text(vec!["unset_env CM_RUN_TASK_REFRESH_REMOVED".to_string()]));
-flow_info.config.tasks.insert("bootstrap".to_string(), task);
-let valid = execute(&[r#"
+    envmnt::remove("CM_RUN_TASK_REFRESH_NEW");
+    envmnt::set("CM_RUN_TASK_REFRESH_CHANGED", "before");
+    envmnt::set("CM_RUN_TASK_REFRESH_REMOVED", "removed");
+    envmnt::set("CM_RUN_TASK_REFRESH_UNCHANGED", "env");
+
+    let mut flow_info = test::create_empty_flow_info();
+
+    let mut task = Task::new();
+    let mut env = task.env.clone().unwrap_or_default();
+    env.insert(
+        "CM_RUN_TASK_REFRESH_NEW".to_string(),
+        EnvValue::Value("new".to_string()),
+    );
+    env.insert(
+        "CM_RUN_TASK_REFRESH_CHANGED".to_string(),
+        EnvValue::Value("after".to_string()),
+    );
+    task.env = Some(env);
+    task.script_runner = Some("@duckscript".to_string());
+    task.script = Some(ScriptValue::Text(vec![
+        "unset_env CM_RUN_TASK_REFRESH_REMOVED".to_string(),
+    ]));
+    flow_info
+        .config
+        .tasks
+        .insert("bootstrap".to_string(), task);
+
+    let valid = execute(
+        &[r#"
 local = set local_value
 CM_RUN_TASK_REFRESH_UNCHANGED = set shadow
 cm_run_task bootstrap
@@ -174,9 +189,18 @@ assert_eq ${local} local_value
 assert_eq ${CM_RUN_TASK_REFRESH_UNCHANGED} shadow
 removed = set "${CM_RUN_TASK_REFRESH_REMOVED}"
 assert_eq "${removed}" ""
-"#.to_string()], &[], Some(&flow_info), Some(Rc::new(RefCell::new(FlowState::new()))), true).unwrap();
-envmnt::remove("CM_RUN_TASK_REFRESH_NEW");
-envmnt::remove("CM_RUN_TASK_REFRESH_CHANGED");
-envmnt::remove("CM_RUN_TASK_REFRESH_UNCHANGED");
-assert!(valid);
+"#
+        .to_string()],
+        &[],
+        Some(&flow_info),
+        Some(Rc::new(RefCell::new(FlowState::new()))),
+        true,
+    )
+    .unwrap();
+
+    envmnt::remove("CM_RUN_TASK_REFRESH_NEW");
+    envmnt::remove("CM_RUN_TASK_REFRESH_CHANGED");
+    envmnt::remove("CM_RUN_TASK_REFRESH_UNCHANGED");
+
+    assert!(valid);
 }

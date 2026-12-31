@@ -875,7 +875,8 @@ args = ["2"]
 ```
 
 Same as OS scripts, the @duckscript runner also supports the cargo-make CLI arguments access.<br>
-In addition, all environment variables are preloaded as duckscript variables, and can be directly read from the script. (No need to invoke the **get_env** command!)
+In addition, all environment variables are preloaded as duckscript variables, and can be directly read from the script. (No need to invoke the **get_env** command!)<br>
+When a task is invoked synchronously via **cm_run_task**, environment variables added, changed or removed by that task (for example via its **env** block or **env_files**) are refreshed into the script variables before the script continues, while script-local variables are preserved. This refresh does not apply to **cm_run_task --async**.
 
 <a name="usage-task-command-script-task-examplerust"></a>
 #### Rust Code
