@@ -113,6 +113,7 @@
         * [Zsh Task Completion](usage-task-completion-zsh)
         * [Fig / Amazon CodeWhisperer for command line](#usage-shell-completion-fig)
     * [Global Configuration](#cargo-make-global-config)
+    * [Log Output](#usage-log-output)
 * [Makefile Definition](#descriptor-definition)
 * [Task Naming Conventions](#task-name-conventions)
 * [Articles](#articles)

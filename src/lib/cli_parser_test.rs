@@ -35,6 +35,7 @@ fn assert_cli_args(cli_args_ref1: &CliArgs, cli_args_ref2: &CliArgs) {
     assert_eq!(cli_args1.task, cli_args2.task);
     assert_eq!(cli_args1.profile.unwrap(), cli_args2.profile.unwrap());
     assert_eq!(cli_args1.log_level, cli_args2.log_level);
+    assert_eq!(cli_args1.log_output, cli_args2.log_output);
     assert_eq!(cli_args1.disable_color, cli_args2.disable_color);
     assert_eq!(cli_args1.cwd, cli_args2.cwd);
     assert_eq!(cli_args1.env, cli_args2.env);

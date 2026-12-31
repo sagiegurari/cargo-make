@@ -173,6 +173,7 @@ fn create_error() {
         name: String::from(env!("CARGO_PKG_NAME")),
         level: "error".to_string(),
         color: false,
+        output: LogOutput::Stderr,
     });
 
     error!("test");
@@ -187,7 +188,54 @@ fn update_disable_color_env_var() {
         name: String::from(env!("CARGO_PKG_NAME")),
         level: "info".to_string(),
         color: false,
+        output: LogOutput::Stderr,
     });
 
     assert!(envmnt::is("CARGO_MAKE_DISABLE_COLOR"));
+}
+
+#[test]
+fn log_output_parse() {
+    assert_eq!(LogOutput::parse("stdout"), Some(LogOutput::Stdout));
+    assert_eq!(LogOutput::parse(" STDERR "), Some(LogOutput::Stderr));
+    assert_eq!(LogOutput::parse("file"), None);
+    assert_eq!(LogOutput::Stdout.name(), "stdout");
+    assert_eq!(LogOutput::Stderr.name(), "stderr");
+}
+
+#[test]
+fn log_output_resolve_default_stderr() {
+    assert_eq!(
+        resolve_log_output(None, None, None, None),
+        LogOutput::Stderr
+    );
+}
+
+#[test]
+fn log_output_resolve_precedence() {
+    assert_eq!(
+        resolve_log_output(
+            Some("stderr"),
+            Some("stdout"),
+            Some("stdout"),
+            Some("stdout")
+        ),
+        LogOutput::Stderr
+    );
+    assert_eq!(
+        resolve_log_output(None, Some("stdout"), Some("stderr"), Some("stderr")),
+        LogOutput::Stdout
+    );
+    assert_eq!(
+        resolve_log_output(None, None, Some("stdout"), Some("stderr")),
+        LogOutput::Stdout
+    );
+    assert_eq!(
+        resolve_log_output(None, None, None, Some("stdout")),
+        LogOutput::Stdout
+    );
+    assert_eq!(
+        resolve_log_output(Some("bad"), None, None, Some("stdout")),
+        LogOutput::Stdout
+    );
 }

@@ -15,6 +15,7 @@ pub(crate) fn on_test_startup() {
         name: String::from(env!("CARGO_PKG_NAME")),
         level: "error".to_string(),
         color: true,
+        output: crate::logger::LogOutput::Stderr,
     });
 }
 
