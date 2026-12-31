@@ -4,9 +4,9 @@
 cargo-make — Rust task runner and build tool. Language: Rust, version: 0.38.2.
 
 ## Commands
-- Build: `cargo build`
-- Test: `cargo test`
-- Lint/format: `cargo clippy --all-targets -- -D warnings && cargo fmt --check` (zero warnings)
+- Prerequisite: if `cargo make` is missing, install it first: `cargo install cargo-make`
+- Build, test and lint: `cargo make ci-flow` (full flow: build, tests, clippy, format check; zero warnings)
+- Quick test only: `cargo make test-flow`
 
 ## Rules
 - No workarounds, fix root cause. Add regression tests.
@@ -18,7 +18,7 @@ cargo-make — Rust task runner and build tool. Language: Rust, version: 0.38.2.
 - Verify issue is real before fixing; comment fixed-in version and close fixed issues. Report before closing any PR.
 
 ## Release
-Branch named by target version. Changelog in CHANGELOG.md dated, no version bump in PR; Sagie bumps Cargo.toml and publishes to crates.io himself (build-publish-flow). GitHub release notes = changelog bullets.
+Branch named by target version. Changelog in CHANGELOG.md dated, no version bump in PR. Version bump and publishing are manual maintainer steps, not done in PRs or automation: after merge, the maintainer bumps the version in Cargo.toml, then runs `COMMIT_MSG=release GITHUB_REPO_NAME=<owner>/<repo> GITHUB_API_TOKEN=$GITHUB_TOKEN cargo run --bin cargo-make -- make build-publish-flow` (requires crates.io token in CARGO_REGISTRY_TOKEN), which commits, tags, creates the GitHub release and publishes to crates.io. GitHub release notes = changelog bullets.
 
 ## Repo specifics
 README generated via md-inc templates where present — edit template/source, not generated README. Internal dependency order: update lower crates first.
