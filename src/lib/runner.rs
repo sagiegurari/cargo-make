@@ -387,7 +387,47 @@ pub(crate) fn run_task(
     run_task_with_options(flow_info, flow_state, step, &options)
 }
 
+fn validate_assign_name(name: &str) -> Result<(), CargoMakeError> {
+    let mut chars = name.chars();
+    let valid = match chars.next() {
+        Some(first) => {
+            (first.is_ascii_alphabetic() || first == '_')
+                && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+        }
+        None => false,
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(CargoMakeError::InvalidConfig(format!(
+            "invalid assign env var name: {}",
+            name
+        )))
+    }
+}
+
 pub(crate) fn run_task_with_options(
+    flow_info: &FlowInfo,
+    flow_state: Rc<RefCell<FlowState>>,
+    step: &Step,
+    options: &RunTaskOptions,
+) -> Result<(), CargoMakeError> {
+    match &step.config.assign {
+        Some(assign_name) => {
+            validate_assign_name(assign_name)?;
+            command::begin_output_capture();
+            let result = run_task_with_options_inner(flow_info, flow_state, step, options);
+            let captured = command::end_output_capture();
+            if result.is_ok() {
+                envmnt::set(assign_name, captured.trim_end_matches(['\r', '\n']));
+            }
+            result
+        }
+        None => run_task_with_options_inner(flow_info, flow_state, step, options),
+    }
+}
+
+fn run_task_with_options_inner(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
     step: &Step,

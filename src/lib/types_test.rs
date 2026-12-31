@@ -1815,6 +1815,7 @@ fn task_extend_both_have_misc_data() {
     base.script = Some(ScriptValue::Text(vec!["1".to_string(), "2".to_string()]));
 
     let extended = Task {
+        assign: None,
         matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
@@ -1928,6 +1929,7 @@ fn task_extend_both_have_misc_data() {
 #[test]
 fn task_extend_extended_have_all_fields() {
     let mut base = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate1".to_string())),
@@ -1979,6 +1981,7 @@ fn task_extend_extended_have_all_fields() {
     let mut env = IndexMap::new();
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
     let extended = Task {
+        assign: None,
         matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
@@ -2041,6 +2044,7 @@ fn task_extend_extended_have_all_fields() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(true),
             description: None,
@@ -2095,6 +2099,7 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(false),
             description: None,
@@ -2149,6 +2154,7 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -2203,6 +2209,7 @@ fn task_extend_extended_have_all_fields() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -2360,6 +2367,7 @@ fn task_extend_extended_have_all_fields() {
 fn task_extend_clear_with_no_data() {
     let env = IndexMap::new();
     let mut base = Task {
+        assign: None,
         matrix: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
@@ -2422,6 +2430,7 @@ fn task_extend_clear_with_no_data() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(true),
             description: None,
@@ -2476,6 +2485,7 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(false),
             description: None,
@@ -2530,6 +2540,7 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -2584,6 +2595,7 @@ fn task_extend_clear_with_no_data() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -2693,6 +2705,7 @@ fn task_extend_clear_with_all_data() {
 
     let env = IndexMap::new();
     let extended = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
@@ -2755,6 +2768,7 @@ fn task_extend_clear_with_all_data() {
         dependencies: Some(vec!["A".into()]),
         toolchain: Some("toolchain".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(true),
             description: None,
@@ -2809,6 +2823,7 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         windows: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(false),
             description: None,
@@ -2863,6 +2878,7 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         mac: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -2917,6 +2933,7 @@ fn task_extend_clear_with_all_data() {
             toolchain: Some("toolchain".into()),
         }),
         freebsd: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -3058,6 +3075,7 @@ fn task_get_alias_platform_defined() {
 #[test]
 fn task_get_normalized_task_undefined() {
     let mut task = Task {
+        assign: None,
         matrix: None,
         clear: Some(false),
         alias: Some("alias".to_string()),
@@ -3200,6 +3218,7 @@ fn task_get_normalized_task_with_override_no_clear() {
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
     let mut task = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
@@ -3262,6 +3281,7 @@ fn task_get_normalized_task_with_override_no_clear() {
         dependencies: Some(vec!["1".into()]),
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: None,
             description: None,
@@ -3439,6 +3459,7 @@ fn task_get_normalized_task_with_override_clear_false() {
     env.insert("test".to_string(), EnvValue::Value("value".to_string()));
 
     let mut task = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
@@ -3501,6 +3522,7 @@ fn task_get_normalized_task_with_override_clear_false() {
         dependencies: Some(vec!["1".into()]),
         toolchain: Some("toolchain1".into()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(false),
             description: None,
@@ -3682,6 +3704,7 @@ fn task_get_normalized_task_with_override_clear_false() {
 #[cfg(target_os = "linux")]
 fn task_get_normalized_task_with_override_clear_false_partial_override() {
     let mut task = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
@@ -3744,6 +3767,7 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         workspace: None,
         plugin: None,
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(false),
             description: None,
@@ -3869,6 +3893,7 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
 #[cfg(target_os = "linux")]
 fn task_get_normalized_task_with_override_clear_true() {
     let mut task = Task {
+        assign: None,
         matrix: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
@@ -3931,6 +3956,7 @@ fn task_get_normalized_task_with_override_clear_true() {
         workspace: Some(false),
         plugin: Some("plugin".to_string()),
         linux: Some(PlatformOverrideTask {
+            assign: None,
             matrix: None,
             clear: Some(true),
             description: None,

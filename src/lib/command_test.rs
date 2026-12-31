@@ -238,3 +238,13 @@ fn run_script_get_exit_code_cli_args_valid() {
 fn run_script_get_exit_code_cli_args_error() {
     run_script_get_exit_code(&["exit $1".to_string()], None, &["1".to_string()], true).unwrap();
 }
+
+#[test]
+fn output_capture_stack_records_stdout() {
+    begin_output_capture();
+    record_captured_output("hello\n", "err\n", false);
+    begin_output_capture();
+    record_captured_output("inner\n", "", false);
+    assert_eq!(end_output_capture(), "inner\n");
+    assert_eq!(end_output_capture(), "hello\n");
+}

@@ -1221,6 +1221,7 @@ fn create_platform_disabled() {
 
     let mut task = Task::new();
     task.linux = Some(PlatformOverrideTask {
+        assign: None,
         matrix: None,
         clear: Some(true),
         description: None,
@@ -1253,6 +1254,7 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.windows = Some(PlatformOverrideTask {
+        assign: None,
         matrix: None,
         clear: Some(true),
         description: None,
@@ -1285,6 +1287,7 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.mac = Some(PlatformOverrideTask {
+        assign: None,
         matrix: None,
         clear: Some(true),
         description: None,
@@ -1317,6 +1320,7 @@ fn create_platform_disabled() {
         toolchain: None,
     });
     task.freebsd = Some(PlatformOverrideTask {
+        assign: None,
         matrix: None,
         clear: Some(true),
         description: None,
@@ -1564,6 +1568,7 @@ fn get_normalized_task_multi_extend() {
     task1.args = Some(vec!["1".to_string()]);
 
     let platform_task = PlatformOverrideTask {
+        assign: None,
         matrix: None,
         clear: None,
         description: None,

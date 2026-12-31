@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Enhancement: Capture task/script stdout into an env var for later tasks via `assign = "RESULT"` #1212
 * Enhancement: Matrix task fan-out via `matrix = { target = [...], os = [...] }`, running sequentially per cartesian combination with `CARGO_MAKE_MATRIX_<KEY>` env vars and fail-fast on error #1283
 
 ### v0.38.3 (2026-12-31)

@@ -2828,6 +2828,15 @@ fn run_flow_skip_init_end_tasks() {
 }
 
 #[test]
+fn validate_assign_name_cases() {
+    assert!(validate_assign_name("RESULT").is_ok());
+    assert!(validate_assign_name("_result1").is_ok());
+    assert!(validate_assign_name("").is_err());
+    assert!(validate_assign_name("1RESULT").is_err());
+    assert!(validate_assign_name("MY-RESULT").is_err());
+}
+
+#[test]
 fn expand_matrix_cartesian_order() {
     let mut matrix = IndexMap::new();
     matrix.insert("target".to_string(), vec!["a".to_string(), "b".to_string()]);
