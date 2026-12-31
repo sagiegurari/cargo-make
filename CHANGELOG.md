@@ -4,6 +4,7 @@
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
 * Bug Fix: Env vars using values defined only in a profile are now set after the profile env blocks #985 (thanks @Claniel)
+* Enhancement: GITHUB_API_TOKEN and GITHUB_TOKEN now default from each other, so Codespaces token works without renaming
 * Maintenance: Fix clippy useless_vec warnings
 
 ### v0.38.2 (2026-12-30)

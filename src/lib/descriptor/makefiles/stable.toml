@@ -12,6 +12,8 @@ load_cargo_aliases = false
 # legacy_migration_task = "legacy-migration"
 
 [env]
+GITHUB_API_TOKEN = { value = "${GITHUB_TOKEN}", condition = { env_not_set = ["GITHUB_API_TOKEN"], env_set = ["GITHUB_TOKEN"] } }
+GITHUB_TOKEN = { value = "${GITHUB_API_TOKEN}", condition = { env_not_set = ["GITHUB_TOKEN"], env_set = ["GITHUB_API_TOKEN"] } }
 RUST_BACKTRACE = "full"
 RUST_RECURSION_COUNT = { unset = true }
 CARGO_MAKE_RUN_DEPRECATED_MIGRATION = { value = "true", condition = { env_not_set = [
