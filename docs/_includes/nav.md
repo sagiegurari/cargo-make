@@ -63,7 +63,7 @@
         * [Workspace Emulation](#usage-workspace-emulation)
     * [Toolchain](#usage-toolchain)
     * [Init and End tasks](#usage-init-end-tasks)
-      * [Global Task Hooks](#usage-global-task-hooks)
+    * [Global Task Hooks](#usage-global-task-hooks)
     * [Catching Errors](#usage-catching-errors)
     * [Cargo Alias Tasks](#usage-cargo-alias-tasks)
     * [Profiles](#usage-profiles)
