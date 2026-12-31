@@ -2447,6 +2447,43 @@ Important to mention that init and end tasks invocation is different than other 
 
 Therefore it is not recommended to use the init/end tasks also inside your flows.
 
+<a name="usage-global-task-hooks"></a>
+### Global Task Hooks
+It is possible to define hook tasks which will be invoked before and after each public task in the flow, including the first one.<br>
+This can be used for example to wrap each task in a collapsible CI section, or to measure task execution time.<br>
+The hook tasks are defined in the **config** section using the **before_each_task** and **after_each_task** attributes, for example:
+
+```toml
+[config]
+before_each_task = "section-start"
+after_each_task = "section-end"
+
+[tasks.section-start]
+private = true
+script_runner = "@duckscript"
+script = "echo Before ${CARGO_MAKE_HOOK_CALLER}"
+
+[tasks.section-end]
+private = true
+script_runner = "@duckscript"
+script = "echo After ${CARGO_MAKE_HOOK_CALLER}"
+```
+
+The **CARGO_MAKE_HOOK_CALLER** environment variable will hold the name of the task being wrapped while the hook task is running.<br>
+The after hook is invoked even if the wrapped task (or the before hook) failed, and the original error is preserved.<br>
+Hooks are not invoked for private tasks, the init/end/on-error tasks, or for the hook tasks themselves, and hook task dependencies and aliases are handled like the init/end tasks (dependencies are ignored).<br>
+A specific task can override the global hooks with its own **before_each_task**/**after_each_task** task name, or disable a global hook by setting it to **false**, for example:
+
+```toml
+[tasks.quiet]
+before_each_task = false
+after_each_task = "custom-end"
+command = "echo"
+args = ["quiet"]
+```
+
+See the [global hooks example](./examples/global_hooks.toml) for a complete example.
+
 <a name="usage-catching-errors"></a>
 ### Catching Errors
 By default any error in any task that does not have **ignore_errors=true** set to it, will cause the entire flow to fail.<br>

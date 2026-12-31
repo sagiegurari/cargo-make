@@ -1178,6 +1178,10 @@ pub struct Task {
     pub workspace: Option<bool>,
     /// Optional plugin used to execute the task
     pub plugin: Option<String>,
+    /// Hook task to run before this task, overriding the global `before_each_task` hook. `false` disables it.
+    pub before_each_task: Option<TaskHook>,
+    /// Hook task to run after this task, overriding the global `after_each_task` hook. `false` disables it.
+    pub after_each_task: Option<TaskHook>,
     /// set to true to watch for file changes and invoke the task operation
     pub watch: Option<TaskWatchOptions>,
     /// if provided all condition values must be met in order for the task to be invoked (will not stop dependencies)
@@ -1401,6 +1405,28 @@ impl From<DependencyIdentifier> for TaskIdentifier {
     }
 }
 
+/// Per task hook definition. A task name overrides the global hook,
+/// while `false` disables the global hook for this task.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum TaskHook {
+    /// `false` disables the hook, `true` uses the global hook
+    Enabled(bool),
+    /// Name of the hook task to run instead of the global hook
+    Task(String),
+}
+
+impl TaskHook {
+    /// Resolves the hook task name to run, if any.
+    pub fn resolve(&self, global_hook: &Option<String>) -> Option<String> {
+        match self {
+            TaskHook::Enabled(false) => None,
+            TaskHook::Enabled(true) => global_hook.clone(),
+            TaskHook::Task(name) => Some(name.clone()),
+        }
+    }
+}
+
 impl Task {
     /// Creates and returns a new instance.
     pub fn new() -> Task {
@@ -1604,6 +1630,18 @@ impl Task {
             self.plugin = task.plugin.clone();
         } else if override_values {
             self.plugin = None;
+        }
+
+        if task.before_each_task.is_some() {
+            self.before_each_task = task.before_each_task.clone();
+        } else if override_values {
+            self.before_each_task = None;
+        }
+
+        if task.after_each_task.is_some() {
+            self.after_each_task = task.after_each_task.clone();
+        } else if override_values {
+            self.after_each_task = None;
         }
 
         if task.watch.is_some() {
@@ -1869,6 +1907,8 @@ impl Task {
                     extend: override_task.extend.clone(),
                     workspace: self.workspace,
                     plugin: override_task.plugin.clone(),
+                    before_each_task: override_task.before_each_task.clone(),
+                    after_each_task: override_task.after_each_task.clone(),
                     watch: override_task.watch.clone(),
                     condition: override_task.condition.clone(),
                     condition_script: override_task.condition_script.clone(),
@@ -2058,6 +2098,10 @@ pub struct PlatformOverrideTask {
     pub extend: Option<String>,
     /// Optional plugin used to execute the task
     pub plugin: Option<String>,
+    /// Hook task to run before this task, overriding the global `before_each_task` hook. `false` disables it.
+    pub before_each_task: Option<TaskHook>,
+    /// Hook task to run after this task, overriding the global `after_each_task` hook. `false` disables it.
+    pub after_each_task: Option<TaskHook>,
     /// set to true to watch for file changes and invoke the task operation
     pub watch: Option<TaskWatchOptions>,
     /// if provided all condition values must be met in order for the task to be invoked (will not stop dependencies)
@@ -2337,6 +2381,10 @@ pub struct ConfigSection {
     pub end_task: Option<String>,
     /// The name of the task to run in case of any error during the invocation of the flow
     pub on_error_task: Option<String>,
+    /// Hook task to run before each public task
+    pub before_each_task: Option<String>,
+    /// Hook task to run after each public task
+    pub after_each_task: Option<String>,
     /// The name of the task which runs legacy migration flows
     pub legacy_migration_task: Option<String>,
     /// Additional profile names to load
@@ -2411,6 +2459,20 @@ impl ConfigSection {
                 ));
             }
 
+            if self.before_each_task.is_some() {
+                self.before_each_task = Some(get_namespaced_task_name(
+                    namespace,
+                    &self.before_each_task.clone().unwrap(),
+                ));
+            }
+
+            if self.after_each_task.is_some() {
+                self.after_each_task = Some(get_namespaced_task_name(
+                    namespace,
+                    &self.after_each_task.clone().unwrap(),
+                ));
+            }
+
             if self.legacy_migration_task.is_some() {
                 self.legacy_migration_task = Some(get_namespaced_task_name(
                     namespace,
@@ -2444,6 +2506,14 @@ impl ConfigSection {
 
         if extended.on_error_task.is_some() {
             self.on_error_task = extended.on_error_task.clone();
+        }
+
+        if extended.before_each_task.is_some() {
+            self.before_each_task = extended.before_each_task.clone();
+        }
+
+        if extended.after_each_task.is_some() {
+            self.after_each_task = extended.after_each_task.clone();
         }
 
         if extended.legacy_migration_task.is_some() {

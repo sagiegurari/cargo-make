@@ -23,7 +23,7 @@ use crate::command;
 use crate::condition;
 use crate::environment;
 use crate::error::CargoMakeError;
-use crate::execution_plan::ExecutionPlanBuilder;
+use crate::execution_plan::{get_normalized_task, ExecutionPlanBuilder};
 use crate::functions;
 use crate::installer;
 use crate::logger;
@@ -34,7 +34,7 @@ use crate::scriptengine;
 use crate::time_summary;
 use crate::types::{
     CliArgs, Config, DeprecationInfo, EnvInfo, EnvValue, ExecutionPlan, FlowInfo, FlowState,
-    MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step, Task,
+    MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step, Task, TaskHook,
     TaskWatchOptions,
 };
 
@@ -592,14 +592,114 @@ fn run_task_with_options_inner(
     Ok(())
 }
 
+fn resolve_hook(task_hook: &Option<TaskHook>, global_hook: &Option<String>) -> Option<String> {
+    match task_hook {
+        Some(hook) => hook.resolve(global_hook),
+        None => global_hook.clone(),
+    }
+}
+
+fn is_hook_excluded(
+    flow_info: &FlowInfo,
+    step: &Step,
+    before_hook: &Option<String>,
+    after_hook: &Option<String>,
+) -> bool {
+    if step.config.private.unwrap_or(false) || step.config.disabled.unwrap_or(false) {
+        return true;
+    }
+
+    // hooks themselves (including any sub flow they trigger) are not wrapped
+    if envmnt::is_equal("CARGO_MAKE_IN_TASK_HOOK", "true") {
+        return true;
+    }
+
+    let config = &flow_info.config.config;
+    let excluded_names = [
+        &config.init_task,
+        &config.end_task,
+        &config.on_error_task,
+        &config.before_each_task,
+        &config.after_each_task,
+        before_hook,
+        after_hook,
+    ];
+
+    excluded_names
+        .iter()
+        .any(|name| name.as_deref() == Some(step.name.as_str()))
+}
+
+fn run_hook(
+    flow_info: &FlowInfo,
+    flow_state: Rc<RefCell<FlowState>>,
+    hook_name: &str,
+    caller: &str,
+) -> Result<(), CargoMakeError> {
+    let config = get_normalized_task(&flow_info.config, hook_name, true)?;
+    let step = Step {
+        name: hook_name.to_string(),
+        config,
+    };
+
+    let previous_caller = std::env::var("CARGO_MAKE_HOOK_CALLER").ok();
+    let previous_in_hook = std::env::var("CARGO_MAKE_IN_TASK_HOOK").ok();
+    envmnt::set("CARGO_MAKE_HOOK_CALLER", caller);
+    envmnt::set("CARGO_MAKE_IN_TASK_HOOK", "true");
+
+    let result = run_task(flow_info, flow_state, &step);
+
+    match previous_caller {
+        Some(value) => envmnt::set("CARGO_MAKE_HOOK_CALLER", &value),
+        None => std::env::remove_var("CARGO_MAKE_HOOK_CALLER"),
+    }
+    match previous_in_hook {
+        Some(value) => envmnt::set("CARGO_MAKE_IN_TASK_HOOK", &value),
+        None => std::env::remove_var("CARGO_MAKE_IN_TASK_HOOK"),
+    }
+
+    result
+}
+
 fn run_task_flow(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
     execution_plan: &ExecutionPlan,
 ) -> Result<(), CargoMakeError> {
     for step in &execution_plan.steps {
-        run_task(flow_info, flow_state.clone(), step)?;
+        let config = &flow_info.config.config;
+        let before_hook = resolve_hook(&step.config.before_each_task, &config.before_each_task);
+        let after_hook = resolve_hook(&step.config.after_each_task, &config.after_each_task);
+
+        if (before_hook.is_none() && after_hook.is_none())
+            || is_hook_excluded(flow_info, step, &before_hook, &after_hook)
+        {
+            run_task(flow_info, flow_state.clone(), step)?;
+            continue;
+        }
+
+        let mut result = match &before_hook {
+            Some(hook_name) => run_hook(flow_info, flow_state.clone(), hook_name, &step.name),
+            None => Ok(()),
+        };
+
+        if result.is_ok() {
+            result = run_task(flow_info, flow_state.clone(), step);
+        }
+
+        // the after hook always runs (also on failure, to close the
+        // section opened by the before hook), but the original
+        // error is preserved
+        if let Some(hook_name) = &after_hook {
+            let after_result = run_hook(flow_info, flow_state.clone(), hook_name, &step.name);
+            if result.is_ok() {
+                result = after_result;
+            }
+        }
+
+        result?;
     }
+
     Ok(())
 }
 

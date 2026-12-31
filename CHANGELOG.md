@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+* Enhancement: Added global before_each_task/after_each_task hooks wrapping each public task, with CARGO_MAKE_HOOK_CALLER env var and per task override/disable #1268
+
 * Bug Fix: Duckscript variables are now refreshed with environment variables added, changed or removed by a task invoked synchronously via cm_run_task (for example via its env block or env_files), while preserving script-local variables #1285
 * Bug Fix: install-rustfmt/clippy/rust-src/rls now respect CARGO_MAKE_RUST_DEFAULT_TOOLCHAIN, installer falls back to it when task toolchain is missing/empty, and empty channel no longer passes --toolchain to rustup #1068
 

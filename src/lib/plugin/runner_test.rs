@@ -452,6 +452,8 @@ fn run_task_invoked_valid() {
         category: Some("category".to_string()),
         workspace: Some(true),
         plugin: Some("test_plugin".to_string()),
+        before_each_task: None,
+        after_each_task: None,
         disabled: Some(true),
         private: Some(true),
         deprecated: Some(DeprecationInfo::Boolean(true)),
