@@ -1674,6 +1674,25 @@ For example:
 cwd = "./mysubdir/"
 ```
 
+<a name="usage-capturing-task-output"></a>
+### Capturing Task Output
+
+A task can capture its standard output into an environment variable for later tasks by setting `assign` to the variable name. The captured value has trailing newlines removed, the output is still printed (unless the task is silent), and the variable is only set when the task succeeds. An invalid variable name is an error.
+
+```toml
+[tasks.get-version]
+assign = "RESULT"
+script = ["echo 1.2.3"]
+script_runner = "@shell"
+
+[tasks.use-version]
+dependencies = ["get-version"]
+command = "echo"
+args = ["version is ${RESULT}"]
+```
+
+`assign` works for `command` tasks and for external script runners (for example `@shell`, `@rust` and generic runners). In-process duckscript tasks can set environment variables directly instead.
+
 <a name="usage-ignoring-errors"></a>
 ### Ignoring Errors
 In some cases you want to run optional tasks as part of a bigger flow, but do not want to break your entire build in case of any error in those optional tasks.<br>

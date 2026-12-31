@@ -2826,3 +2826,12 @@ fn run_flow_skip_init_end_tasks() {
 
     run_flow(&flow_info, Rc::new(RefCell::new(FlowState::new())), false).unwrap();
 }
+
+#[test]
+fn validate_assign_name_cases() {
+    assert!(validate_assign_name("RESULT").is_ok());
+    assert!(validate_assign_name("_result1").is_ok());
+    assert!(validate_assign_name("").is_err());
+    assert!(validate_assign_name("1RESULT").is_err());
+    assert!(validate_assign_name("MY-RESULT").is_err());
+}

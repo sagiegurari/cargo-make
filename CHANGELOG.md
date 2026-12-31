@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### Unreleased
+
+* Enhancement: Capture task/script stdout into an env var for later tasks via `assign = "RESULT"` #1212
+
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
