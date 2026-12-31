@@ -1,0 +1,31 @@
+[config]
+before_each_task = "section-start"
+after_each_task = "section-end"
+
+[tasks.section-start]
+private = true
+script_runner = "@duckscript"
+script = "echo Before ${CARGO_MAKE_HOOK_CALLER}"
+
+[tasks.section-end]
+private = true
+script_runner = "@duckscript"
+script = "echo After ${CARGO_MAKE_HOOK_CALLER}"
+
+[tasks.custom-end]
+private = true
+script_runner = "@duckscript"
+script = "echo Custom after ${CARGO_MAKE_HOOK_CALLER}"
+
+[tasks.build]
+command = "echo"
+args = ["building"]
+
+[tasks.quiet]
+before_each_task = false
+after_each_task = "custom-end"
+command = "echo"
+args = ["quiet"]
+
+[tasks.flow]
+dependencies = ["build", "quiet"]

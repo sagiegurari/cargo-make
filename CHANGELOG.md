@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### v0.38.4 (2026-12-31)
+
+* Enhancement: Added global before_each_task/after_each_task hooks wrapping each public task, with CARGO_MAKE_HOOK_CALLER env var and per task override/disable #1268
+
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
