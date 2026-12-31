@@ -119,6 +119,26 @@ fn makefile_ci_coverage_flow_test() {
 }
 
 #[test]
+fn makefile_coveralls_test() {
+    makefile_task_script_engine_test("coveralls", EngineType::OS);
+    let enabled = test::is_linux();
+
+    makefile_task_condition_test("coveralls", enabled, false, false);
+}
+
+#[test]
+fn makefile_coveralls_flow_test() {
+    makefile_task_enabled_test("coveralls-flow", true, false);
+}
+
+#[test]
+fn makefile_ci_coveralls_flow_test() {
+    envmnt::set("CARGO_MAKE_RUN_COVERALLS", "true");
+    makefile_task_enabled_test("ci-coveralls-flow", true, true);
+    envmnt::remove("CARGO_MAKE_RUN_COVERALLS");
+}
+
+#[test]
 fn makefile_codecov_test() {
     makefile_task_script_engine_test("codecov", EngineType::OS);
     let enabled = !test::is_windows();
