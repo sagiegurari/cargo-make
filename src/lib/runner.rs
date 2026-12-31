@@ -12,13 +12,12 @@
 #[path = "runner_test.rs"]
 mod runner_test;
 
+use indexmap::IndexMap;
+use regex::Regex;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::thread;
 use std::time::SystemTime;
-
-use indexmap::IndexMap;
-use regex::Regex;
 
 use crate::command;
 use crate::condition;
