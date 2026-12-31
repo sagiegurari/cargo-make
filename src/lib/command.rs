@@ -12,13 +12,45 @@ use crate::logger;
 use crate::toolchain;
 use crate::types::{CommandSpec, Step, UnstableFeature};
 use run_script::{IoOptions, ScriptError, ScriptOptions};
+use std::cell::RefCell;
 use std::io;
+use std::io::Write as _;
 use std::io::{Error, Read};
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Once;
 
-/// Returns the exit code (-1 if no exit code found)
+thread_local! {
+    static OUTPUT_CAPTURE_STACK: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn begin_output_capture() {
+    OUTPUT_CAPTURE_STACK.with(|stack| stack.borrow_mut().push(String::new()));
+}
+
+pub(crate) fn end_output_capture() -> String {
+    OUTPUT_CAPTURE_STACK.with(|stack| stack.borrow_mut().pop().unwrap_or_default())
+}
+
+fn output_capture_active() -> bool {
+    OUTPUT_CAPTURE_STACK.with(|stack| !stack.borrow().is_empty())
+}
+
+fn record_captured_output(stdout: &str, stderr: &str, print_output: bool) {
+    if print_output {
+        print!("{}", stdout);
+        eprint!("{}", stderr);
+        drop(io::stdout().flush());
+        drop(io::stderr().flush());
+    }
+    OUTPUT_CAPTURE_STACK.with(|stack| {
+        if let Some(buffer) = stack.borrow_mut().last_mut() {
+            buffer.push_str(stdout);
+        }
+    });
+}
+
+// Returns the exit code (-1 if no exit code found)
 pub(crate) fn get_exit_code(exit_status: Result<ExitStatus, Error>, force: bool) -> i32 {
     match exit_status {
         Ok(code) => {
@@ -107,6 +139,8 @@ pub(crate) fn run_script_get_output(
     print_commands: Option<bool>,
 ) -> Result<(i32, String, String), ScriptError> {
     let silent = is_silent();
+    let capture_assign = output_capture_active();
+    let capture_output = capture_output || capture_assign;
     let mut options = ScriptOptions::new();
     options.runner = script_runner.clone();
     options.output_redirection = if silent {
@@ -129,7 +163,13 @@ pub(crate) fn run_script_get_output(
         options.input_redirection = IoOptions::Pipe;
     }
 
-    run_script::run(script_lines.join("\n").as_str(), cli_arguments, &options)
+    let result = run_script::run(script_lines.join("\n").as_str(), cli_arguments, &options);
+    if capture_assign {
+        if let Ok((_, stdout, stderr)) = &result {
+            record_captured_output(stdout, stderr, !silent);
+        }
+    }
+    result
 }
 
 /// Runs the requested script text and panics in case of any script error.
@@ -161,6 +201,8 @@ pub(crate) fn run_command_get_output(
 ) -> io::Result<Output> {
     let ctrl_c_handling = UnstableFeature::CtrlCHandling.is_env_set();
     let silent = is_silent();
+    let capture_assign = output_capture_active();
+    let capture_output = capture_output || capture_assign;
 
     debug!("Execute Command: {}", command_string);
     let mut command = Command::new(command_string);
@@ -174,7 +216,7 @@ pub(crate) fn run_command_get_output(
 
     command.stdin(Stdio::inherit());
 
-    if silent && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT") {
+    if silent && !capture_assign && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT") {
         command.stdout(Stdio::null()).stderr(Stdio::null());
     } else if ctrl_c_handling {
         if capture_output {
@@ -193,6 +235,16 @@ pub(crate) fn run_command_get_output(
     };
 
     debug!("Output: {:#?}", output);
+
+    if capture_assign {
+        if let Ok(output_value) = &output {
+            record_captured_output(
+                &String::from_utf8_lossy(&output_value.stdout),
+                &String::from_utf8_lossy(&output_value.stderr),
+                !silent,
+            );
+        }
+    }
 
     output
 }

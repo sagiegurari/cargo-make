@@ -596,6 +596,50 @@ fn setup_env_for_project(config: &Config, crate_info: &CrateInfo) -> Result<(), 
     Ok(())
 }
 
+/// Resolves whether env info gathering should be skipped.
+///
+/// An explicit `skip_*_env_info` config value always wins, so a workspace
+/// member can opt back in with `false`. Otherwise the matching
+/// `CARGO_MAKE_SKIP_*_ENV_INFO` environment variable only applies to
+/// workspace members: the workspace root must still gather the info (for
+/// example the crate info needed to fan out to the members), and the
+/// members inherit both the gathered values and the skip flag.
+fn resolve_skip_env_info(
+    config_value: Option<bool>,
+    env_value: bool,
+    is_workspace_member: bool,
+) -> bool {
+    match config_value {
+        Some(value) => value,
+        None => is_workspace_member && env_value,
+    }
+}
+
+fn cli_env_value<'a>(cli_env: Option<&'a Vec<String>>, env_name: &str) -> Option<&'a str> {
+    cli_env.and_then(|env_list| {
+        env_list.iter().find_map(|entry| {
+            entry
+                .split_once('=')
+                .and_then(|(key, value)| if key == env_name { Some(value) } else { None })
+        })
+    })
+}
+
+fn skip_env_info(config_value: Option<bool>, cli_args: &CliArgs, env_name: &str) -> bool {
+    // The workspace fan-out passes the current member via --env, which is
+    // only applied to the process env after the env info is gathered, so
+    // both the marker and the skip flag must also be read from the cli env.
+    let cli_env = cli_args.env.as_ref();
+    let env_value = envmnt::is(env_name)
+        || cli_env_value(cli_env, env_name)
+            .map(|value| value.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+    let is_workspace_member = envmnt::exists("CARGO_MAKE_CRATE_CURRENT_WORKSPACE_MEMBER")
+        || cli_env_value(cli_env, "CARGO_MAKE_CRATE_CURRENT_WORKSPACE_MEMBER").is_some();
+
+    resolve_skip_env_info(config_value, env_value, is_workspace_member)
+}
+
 /// Sets up the env before the tasks execution.
 pub(crate) fn setup_env(
     cli_args: &CliArgs,
@@ -620,7 +664,11 @@ pub(crate) fn setup_env(
 
     // load crate info
     now = SystemTime::now();
-    let crate_info = if config.config.skip_crate_env_info.unwrap_or(false) {
+    let crate_info = if skip_env_info(
+        config.config.skip_crate_env_info,
+        cli_args,
+        "CARGO_MAKE_SKIP_CRATE_ENV_INFO",
+    ) {
         CrateInfo::new()
     } else {
         setup_env_for_crate(home.clone())?
@@ -629,7 +677,11 @@ pub(crate) fn setup_env(
 
     // load git info
     now = SystemTime::now();
-    let gitinfo = if config.config.skip_git_env_info.unwrap_or(false) {
+    let gitinfo = if skip_env_info(
+        config.config.skip_git_env_info,
+        cli_args,
+        "CARGO_MAKE_SKIP_GIT_ENV_INFO",
+    ) {
         GitInfo::new()
     } else {
         setup_env_for_git_repo()
@@ -638,7 +690,11 @@ pub(crate) fn setup_env(
 
     // load rust info
     now = SystemTime::now();
-    let rustinfo = if config.config.skip_rust_env_info.unwrap_or(false) {
+    let rustinfo = if skip_env_info(
+        config.config.skip_rust_env_info,
+        cli_args,
+        "CARGO_MAKE_SKIP_RUST_ENV_INFO",
+    ) {
         RustInfo::new()
     } else {
         setup_env_for_rust(home)

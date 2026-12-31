@@ -41,6 +41,8 @@
         * [Note about Ordering](#env-note-about-ordering)
         * [Global](#usage-env-global)
     * [Setting Up Working Directory](#usage-setting-up-working-directory)
+    * [Capturing Task Output](#usage-capturing-task-output)
+    * [Matrix Tasks](#usage-matrix-tasks)
     * [Ignoring Errors](#usage-ignoring-errors)
     * [Conditions](#usage-conditions)
         * [Criteria](#usage-conditions-structure)
@@ -876,7 +878,8 @@ args = ["2"]
 ```
 
 Same as OS scripts, the @duckscript runner also supports the cargo-make CLI arguments access.<br>
-In addition, all environment variables are preloaded as duckscript variables, and can be directly read from the script. (No need to invoke the **get_env** command!)
+In addition, all environment variables are preloaded as duckscript variables, and can be directly read from the script. (No need to invoke the **get_env** command!)<br>
+When a task is invoked synchronously via **cm_run_task**, environment variables added, changed or removed by that task (for example via its **env** block or **env_files**) are refreshed into the script variables before the script continues, while script-local variables are preserved. This refresh does not apply to **cm_run_task --async**.
 
 <a name="usage-task-command-script-task-examplerust"></a>
 #### Rust Code
@@ -1807,6 +1810,40 @@ For example:
 [tasks.move-dir]
 cwd = "./mysubdir/"
 ```
+
+<a name="usage-capturing-task-output"></a>
+### Capturing Task Output
+
+A task can capture its standard output into an environment variable for later tasks by setting `assign` to the variable name. The captured value has trailing newlines removed, the output is still printed (unless the task is silent), and the variable is only set when the task succeeds. An invalid variable name is an error.
+
+```toml
+[tasks.get-version]
+assign = "RESULT"
+script = ["echo 1.2.3"]
+script_runner = "@shell"
+
+[tasks.use-version]
+dependencies = ["get-version"]
+command = "echo"
+args = ["version is ${RESULT}"]
+```
+
+`assign` works for `command` tasks and for external script runners (for example `@shell`, `@rust` and generic runners). In-process duckscript tasks can set environment variables directly instead.
+<a name="usage-matrix-tasks"></a>
+### Matrix Tasks
+
+A task can define a `matrix` of named axes. The task runs sequentially once for every cartesian combination of axis values, in declaration order, and stops at the first failing combination (fail-fast, unless the task itself sets `ignore_errors = true`).
+
+For each combination, every axis value is exposed as an environment variable named `CARGO_MAKE_MATRIX_<KEY>`, where `<KEY>` is the axis name upper-cased with `-` converted to `_` (for example `target` becomes `CARGO_MAKE_MATRIX_TARGET`). The variables are restored to their previous values after the matrix task finishes. Dependencies of the matrix task run once, before the combinations.
+
+```toml
+[tasks.build-matrix]
+matrix = { target = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"], os = ["linux", "mac"] }
+command = "cargo"
+args = ["build", "--target", "${CARGO_MAKE_MATRIX_TARGET}"]
+```
+
+The example above runs the command 4 times: each `target` value combined with each `os` value, with `CARGO_MAKE_MATRIX_TARGET` and `CARGO_MAKE_MATRIX_OS` set for the current combination. An empty matrix, an axis with no values, or an axis name containing characters other than letters, digits, `_` and `-` is an error.
 
 <a name="usage-ignoring-errors"></a>
 ### Ignoring Errors

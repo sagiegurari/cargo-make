@@ -12,14 +12,12 @@
 #[path = "runner_test.rs"]
 mod runner_test;
 
+use indexmap::IndexMap;
+use regex::Regex;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::thread;
 use std::time::SystemTime;
-
-#[cfg(test)]
-use indexmap::IndexMap;
-use regex::Regex;
 
 use crate::command;
 use crate::condition;
@@ -325,6 +323,58 @@ fn should_watch(task: &Task) -> bool {
     }
 }
 
+fn matrix_env_name(key: &str) -> Result<String, CargoMakeError> {
+    let mut name = String::from("CARGO_MAKE_MATRIX_");
+    for ch in key.chars() {
+        if ch.is_ascii_alphanumeric() {
+            name.push(ch.to_ascii_uppercase());
+        } else if ch == '_' || ch == '-' {
+            name.push('_');
+        } else {
+            return Err(CargoMakeError::InvalidConfig(format!(
+                "invalid matrix key: {}",
+                key
+            )));
+        }
+    }
+    if name == "CARGO_MAKE_MATRIX_" {
+        return Err(CargoMakeError::InvalidConfig(
+            "matrix key must not be empty".to_string(),
+        ));
+    }
+    Ok(name)
+}
+
+fn expand_matrix(
+    matrix: &IndexMap<String, Vec<String>>,
+) -> Result<Vec<Vec<(String, String)>>, CargoMakeError> {
+    if matrix.is_empty() {
+        return Err(CargoMakeError::InvalidConfig(
+            "matrix must define at least one axis".to_string(),
+        ));
+    }
+    let mut combinations: Vec<Vec<(String, String)>> = vec![Vec::new()];
+    for (key, values) in matrix {
+        if values.is_empty() {
+            return Err(CargoMakeError::InvalidConfig(format!(
+                "matrix axis {} must define at least one value",
+                key
+            )));
+        }
+        let env_name = matrix_env_name(key)?;
+        let mut next = Vec::new();
+        for combination in &combinations {
+            for value in values {
+                let mut expanded = combination.clone();
+                expanded.push((env_name.clone(), value.clone()));
+                next.push(expanded);
+            }
+        }
+        combinations = next;
+    }
+    Ok(combinations)
+}
+
 pub(crate) fn run_task(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
@@ -337,12 +387,79 @@ pub(crate) fn run_task(
     run_task_with_options(flow_info, flow_state, step, &options)
 }
 
+fn validate_assign_name(name: &str) -> Result<(), CargoMakeError> {
+    let mut chars = name.chars();
+    let valid = match chars.next() {
+        Some(first) => {
+            (first.is_ascii_alphabetic() || first == '_')
+                && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+        }
+        None => false,
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(CargoMakeError::InvalidConfig(format!(
+            "invalid assign env var name: {}",
+            name
+        )))
+    }
+}
+
 pub(crate) fn run_task_with_options(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
     step: &Step,
     options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
+    match &step.config.assign {
+        Some(assign_name) => {
+            validate_assign_name(assign_name)?;
+            command::begin_output_capture();
+            let result = run_task_with_options_inner(flow_info, flow_state, step, options);
+            let captured = command::end_output_capture();
+            if result.is_ok() {
+                envmnt::set(assign_name, captured.trim_end_matches(['\r', '\n']));
+            }
+            result
+        }
+        None => run_task_with_options_inner(flow_info, flow_state, step, options),
+    }
+}
+
+fn run_task_with_options_inner(
+    flow_info: &FlowInfo,
+    flow_state: Rc<RefCell<FlowState>>,
+    step: &Step,
+    options: &RunTaskOptions,
+) -> Result<(), CargoMakeError> {
+    if let Some(matrix) = &step.config.matrix {
+        let combinations = expand_matrix(matrix)?;
+        let mut previous: Vec<(String, Option<std::ffi::OsString>)> = Vec::new();
+        for (env_name, _) in &combinations[0] {
+            previous.push((env_name.clone(), std::env::var_os(env_name)));
+        }
+        let mut result = Ok(());
+        for combination in &combinations {
+            for (env_name, value) in combination {
+                envmnt::set(env_name, value);
+            }
+            let mut matrix_step = step.clone();
+            matrix_step.config.matrix = None;
+            result = run_task_with_options(flow_info, flow_state.clone(), &matrix_step, options);
+            if result.is_err() {
+                break;
+            }
+        }
+        for (env_name, value) in previous {
+            match value {
+                Some(value) => std::env::set_var(&env_name, value),
+                None => envmnt::remove(&env_name),
+            }
+        }
+        return result;
+    }
+
     let start_time = SystemTime::now();
 
     // if a plugin is handling the task execution flow
