@@ -148,7 +148,6 @@ fn cm_run_task_error() {
     .unwrap();
 }
 
-
 #[test]
 fn cm_run_task_refresh_context_variables() {
     envmnt::remove("CM_RUN_TASK_REFRESH_NEW");
@@ -173,10 +172,7 @@ fn cm_run_task_refresh_context_variables() {
     task.script = Some(ScriptValue::Text(vec![
         "unset_env CM_RUN_TASK_REFRESH_REMOVED".to_string(),
     ]));
-    flow_info
-        .config
-        .tasks
-        .insert("bootstrap".to_string(), task);
+    flow_info.config.tasks.insert("bootstrap".to_string(), task);
 
     let valid = execute(
         &[r#"

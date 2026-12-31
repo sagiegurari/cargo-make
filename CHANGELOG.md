@@ -1,6 +1,6 @@
 ## CHANGELOG
 
-### v0.38.4 (2026-12-31)
+### v0.39.0 (2026-12-31)
 
 * Enhancement: Added global before_each_task/after_each_task hooks wrapping each public task, with CARGO_MAKE_HOOK_CALLER env var and per task override/disable #1268
 * Bug Fix: Duckscript variables are now refreshed with environment variables added, changed or removed by a task invoked synchronously via cm_run_task (for example via its env block or env_files), while preserving script-local variables #1285

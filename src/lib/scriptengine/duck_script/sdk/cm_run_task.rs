@@ -82,14 +82,11 @@ impl Command for CommandImpl {
                         )
                     });
                 } else {
-                    let env_before: HashMap<String, String> =
-                        envmnt::vars().into_iter().collect();
+                    let env_before: HashMap<String, String> = envmnt::vars().into_iter().collect();
 
-                    let result =
-                        runner::run_flow(&sub_flow_info, self.flow_state.clone(), true);
+                    let result = runner::run_flow(&sub_flow_info, self.flow_state.clone(), true);
 
-                    let env_after: HashMap<String, String> =
-                        envmnt::vars().into_iter().collect();
+                    let env_after: HashMap<String, String> = envmnt::vars().into_iter().collect();
                     refresh_context_variables(context.variables, &env_before, &env_after);
 
                     if let Err(error) = result {
