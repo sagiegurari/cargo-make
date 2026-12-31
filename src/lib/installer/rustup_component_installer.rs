@@ -62,8 +62,10 @@ pub(crate) fn invoke_rustup_install(
     if let Some(ref toolchain) = toolchain {
         let channel = get_channel(toolchain);
 
-        command_spec.arg("--toolchain");
-        command_spec.arg(&channel);
+        if !channel.trim().is_empty() {
+            command_spec.arg("--toolchain");
+            command_spec.arg(&channel);
+        }
     };
 
     let result = command_spec.arg(&info.rustup_component_name).output();

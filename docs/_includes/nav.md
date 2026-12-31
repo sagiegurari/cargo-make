@@ -36,6 +36,8 @@
         * [Note about Ordering](#env-note-about-ordering)
         * [Global](#usage-env-global)
     * [Setting Up Working Directory](#usage-setting-up-working-directory)
+    * [Capturing Task Output](#usage-capturing-task-output)
+    * [Matrix Tasks](#usage-matrix-tasks)
     * [Ignoring Errors](#usage-ignoring-errors)
     * [Conditions](#usage-conditions)
         * [Criteria](#usage-conditions-structure)
