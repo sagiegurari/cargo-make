@@ -145,6 +145,75 @@ pub(crate) fn reorder_env(env: &IndexMap<String, EnvValue>) -> IndexMap<String, 
     merge_env(&empty, env).unwrap_or_else(|_| env.clone())
 }
 
+/// Returns the env vars in the order they should be set for the active profiles.
+/// A var which uses a value that only a later profile env block defines, is moved
+/// after the profile env blocks. All other vars keep their order. #985
+pub(crate) fn order_env_for_profiles<'a>(
+    env: &'a IndexMap<String, EnvValue>,
+    profile: &str,
+    additional_profiles: Option<&Vec<String>>,
+) -> Vec<(&'a String, &'a EnvValue)> {
+    let get_active_env = |key: &String, value: &'a EnvValue| match value {
+        EnvValue::Profile(sub_env)
+            if key == profile || additional_profiles.is_some_and(|names| names.contains(key)) =>
+        {
+            Some(sub_env)
+        }
+        _ => None,
+    };
+
+    // names which are defined only by the active profiles and are not set yet
+    let mut pending: IndexSet<&str> = env
+        .iter()
+        .filter_map(|(key, value)| get_active_env(key, value))
+        .flat_map(|sub_env| sub_env.keys())
+        .filter(|key| !env.contains_key(*key))
+        .map(String::as_str)
+        .collect();
+
+    let mut ordered = vec![];
+    let mut after_profiles = vec![];
+    let mut set_profile_again = false;
+    for (index, (key, value)) in env.iter().enumerate() {
+        if let Some(sub_env) = get_active_env(key, value) {
+            pending.retain(|name| !sub_env.contains_key(*name));
+            // the current profile overrides the additional profiles
+            set_profile_again = key != profile;
+        } else if !matches!(value, EnvValue::Profile(_))
+            && env_depends_on(value).iter().any(|name| {
+                // ignore the default value (${name:default})
+                let name = name.split(':').next().unwrap_or(name);
+                pending.contains(name)
+            })
+        {
+            pending.insert(key);
+
+            // no need to move it, if a profile is going to replace the value
+            let replaced = env
+                .iter()
+                .skip(index + 1)
+                .filter_map(|(key, value)| get_active_env(key, value))
+                .any(|sub_env| sub_env.contains_key(key));
+            if !replaced {
+                after_profiles.push((key, value));
+                continue;
+            }
+        }
+
+        ordered.push((key, value));
+    }
+
+    if set_profile_again && !after_profiles.is_empty() {
+        ordered.extend(
+            env.get_key_value(profile)
+                .filter(|(_, value)| matches!(value, EnvValue::Profile(_))),
+        );
+    }
+    ordered.extend(after_profiles);
+
+    ordered
+}
+
 pub(crate) fn merge_env(
     base: &IndexMap<String, EnvValue>,
     ext: &IndexMap<String, EnvValue>,
