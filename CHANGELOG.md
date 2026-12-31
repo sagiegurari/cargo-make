@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### Unreleased
+
+* Enhancement: Matrix task fan-out via `matrix = { target = [...], os = [...] }`, running sequentially per cartesian combination with `CARGO_MAKE_MATRIX_<KEY>` env vars and fail-fast on error #1283
+
 ### v0.38.3 (2026-12-31)
 
 * Bug Fix: Fish shell completion now lists tasks one per line and installs separate cargo-make, makers and cargo completion files without overwriting existing cargo completions #1249
