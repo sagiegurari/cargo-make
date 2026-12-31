@@ -108,52 +108,142 @@ _cargo_make "$@"
 "#
 }
 
-pub(crate) fn fish_completion_script() -> &'static str {
-    r#"# Fish completion for cargo-make / makers
-function __cargo_make_tasks
-    cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null
-end
+pub(crate) const FISH_CARGO_MAKE_BLOCK_START: &str = "# >>> cargo-make fish completion >>>";
+pub(crate) const FISH_CARGO_MAKE_BLOCK_END: &str = "# <<< cargo-make fish completion <<<";
 
-complete -c cargo-make -f -a '(__cargo_make_tasks)'
-complete -c makers -f -a '(__cargo_make_tasks)'
-complete -c cargo -n '__fish_seen_subcommand_from make' -f -a '(__cargo_make_tasks)'
-"#
+fn fish_tasks_function() -> &'static str {
+    "function __cargo_make_tasks\n    cargo make --loglevel error --list-all-steps --output-format autocomplete 2>/dev/null\nend\n"
+}
+
+// Fish loads completions from a file named after the command being
+// completed, so each command needs its own file/script: a single
+// cargo-make.fish registering makers/cargo completions is never loaded
+// when completing those commands.
+pub(crate) fn fish_completion_script(command: &str) -> String {
+    format!(
+        "# Fish completion for {command}\n{}\ncomplete -c {command} -f -a '(__cargo_make_tasks)'\n",
+        fish_tasks_function()
+    )
+}
+
+pub(crate) fn fish_cargo_completion_block() -> String {
+    format!(
+        "{FISH_CARGO_MAKE_BLOCK_START}\n# Fish completion for cargo make\n{}\ncomplete -c cargo -n '__fish_seen_subcommand_from make' -f -a '(__cargo_make_tasks)'\n{FISH_CARGO_MAKE_BLOCK_END}\n",
+        fish_tasks_function()
+    )
+}
+
+// Merge the cargo-make block into an existing cargo.fish without losing
+// any existing cargo completions. A previously installed block (between
+// the markers) is replaced in place, otherwise the block is appended.
+pub(crate) fn merge_cargo_fish_completion(existing: Option<&str>) -> String {
+    let block = fish_cargo_completion_block();
+    let Some(content) = existing else {
+        return block;
+    };
+
+    if let (Some(start), Some(end)) = (
+        content.find(FISH_CARGO_MAKE_BLOCK_START),
+        content.find(FISH_CARGO_MAKE_BLOCK_END),
+    ) {
+        if start < end {
+            let end = end + FISH_CARGO_MAKE_BLOCK_END.len();
+            let mut merged = String::with_capacity(content.len() + block.len());
+            merged.push_str(&content[..start]);
+            merged.push_str(block.trim_end_matches('\n'));
+            merged.push_str(&content[end..]);
+            if !merged.ends_with('\n') {
+                merged.push('\n');
+            }
+            return merged;
+        }
+    }
+
+    let mut merged = content.to_string();
+    if !merged.is_empty() {
+        if !merged.ends_with('\n') {
+            merged.push('\n');
+        }
+        merged.push('\n');
+    }
+    merged.push_str(&block);
+    merged
+}
+
+fn prompt_yes(reader: &mut dyn BufRead, message: &str) -> Result<bool, Box<dyn std::error::Error>> {
+    println!("{message} (y/n): ");
+    let mut input_str = String::new();
+    reader.read_line(&mut input_str)?;
+    Ok(input_str.trim().eq_ignore_ascii_case("y"))
+}
+
+// Write a completion file, prompting before changing an existing file
+// whose content differs. Identical files are left untouched (no prompt),
+// and declining a prompt skips only this file.
+fn write_fish_completion_file(
+    path: &Path,
+    content: &str,
+    prompt: Option<&str>,
+    reader: &mut dyn BufRead,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if path.exists() {
+        if fs::read_to_string(path)? == content {
+            println!("{} is already up to date.", path.display());
+            return Ok(());
+        }
+        if let Some(prompt) = prompt {
+            if !prompt_yes(reader, &format!("{prompt} {}?", path.display()))? {
+                println!("Skipped {}.", path.display());
+                return Ok(());
+            }
+        }
+    }
+
+    fs::write(path, content)?;
+    println!("Wrote tasks completion script to: {}", path.display());
+    Ok(())
 }
 
 fn generate_completion_fish(
     input: Option<&mut dyn io::Read>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let home_dir = std::env::var("HOME")?;
-    let completions_dir = format!("{}/.config/fish/completions", home_dir);
-    let completion_file = format!("{}/cargo-make.fish", completions_dir);
+    let completions_dir = format!("{home_dir}/.config/fish/completions");
 
     if !Path::new(&completions_dir).exists() {
         fs::create_dir_all(&completions_dir)?;
     }
 
-    if Path::new(&completion_file).exists() {
-        let mut input_str = String::new();
-        let reader: Box<dyn io::Read> = match input {
-            Some(input) => Box::new(input),
-            None => Box::new(io::stdin()),
-        };
-        let mut buf_reader = io::BufReader::new(reader);
-        println!(
-            "File {} already exists. Overwrite? (y/n): ",
-            completion_file
-        );
-        buf_reader.read_line(&mut input_str)?;
-        if input_str.trim().to_lowercase() != "y" {
-            println!("Aborted overwriting the file.");
-            return Ok(());
-        }
+    let reader: Box<dyn io::Read> = match input {
+        Some(input) => Box::new(input),
+        None => Box::new(io::stdin()),
+    };
+    let mut buf_reader = io::BufReader::new(reader);
+
+    for command in ["cargo-make", "makers"] {
+        let completion_file = format!("{completions_dir}/{command}.fish");
+        write_fish_completion_file(
+            Path::new(&completion_file),
+            &fish_completion_script(command),
+            Some("File already exists. Overwrite"),
+            &mut buf_reader,
+        )?;
     }
 
-    fs::write(&completion_file, fish_completion_script())?;
-    println!("\nWrote tasks completion script to: {}", completion_file);
-    println!(
-        "Restart fish or run 'source {}' to enable it.",
-        completion_file
-    );
+    // cargo.fish may already contain the user's own cargo completions,
+    // so never overwrite it: append (or update) only our marker block.
+    let cargo_file = format!("{completions_dir}/cargo.fish");
+    let existing = if Path::new(&cargo_file).exists() {
+        Some(fs::read_to_string(&cargo_file)?)
+    } else {
+        None
+    };
+    let merged = merge_cargo_fish_completion(existing.as_deref());
+    let prompt = existing
+        .as_ref()
+        .map(|_| "Update cargo-make completion in existing file");
+    write_fish_completion_file(Path::new(&cargo_file), &merged, prompt, &mut buf_reader)?;
+
+    println!("Restart fish to enable the completions.");
     Ok(())
 }

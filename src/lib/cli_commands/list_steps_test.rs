@@ -456,3 +456,46 @@ fn run_category_public() {
         "#]],
     );
 }
+
+#[test]
+fn run_autocomplete_newline_per_task_and_alias() {
+    let config_section = ConfigSection::new();
+    let env = IndexMap::<String, EnvValue>::new();
+
+    let mut tasks = IndexMap::<String, Task>::new();
+    let mut task1 = Task::new();
+    task1.description = Some("1".to_string());
+    tasks.insert("1".to_string(), task1);
+    let mut task2 = Task::new();
+    task2.description = Some("2".to_string());
+    tasks.insert("2".to_string(), task2);
+    let mut task3 = Task::new();
+    task3.alias = Some("1".to_string());
+    tasks.insert("3".to_string(), task3);
+    let mut task4 = Task::new();
+    task4.alias = Some("3".to_string());
+    tasks.insert("4".to_string(), task4);
+
+    let config = Config {
+        config: config_section,
+        env_files: vec![],
+        env,
+        env_scripts: vec![],
+        tasks,
+        plugins: None,
+    };
+
+    check(
+        &config,
+        "autocomplete",
+        &None,
+        None,
+        false,
+        expect![[r#"
+            1
+            3
+            4
+            2
+        "#]],
+    );
+}

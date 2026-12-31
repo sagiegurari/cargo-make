@@ -113,11 +113,75 @@ fn test_generate_completion_zsh_overwrite_prompt() {
 }
 
 #[test]
-fn test_fish_completion_script() {
-    let script = crate::completion::fish_completion_script();
-    assert!(script.contains("complete -c cargo-make"));
-    assert!(script.contains("complete -c makers"));
+fn test_fish_completion_script_per_command() {
+    // Fish loads the file named after the command, so each script must
+    // register only its own command.
+    let script = crate::completion::fish_completion_script("cargo-make");
+    assert!(script.contains("complete -c cargo-make -f"));
+    assert!(!script.contains("complete -c makers"));
+    assert!(!script.contains("complete -c cargo "));
     assert!(script.contains("--list-all-steps"));
+    assert!(script.contains("--output-format autocomplete"));
+
+    let script = crate::completion::fish_completion_script("makers");
+    assert!(script.contains("complete -c makers -f"));
+    assert!(!script.contains("complete -c cargo-make"));
+    assert!(!script.contains("complete -c cargo "));
+}
+
+#[test]
+fn test_fish_cargo_completion_block() {
+    let block = crate::completion::fish_cargo_completion_block();
+    assert!(block.starts_with(crate::completion::FISH_CARGO_MAKE_BLOCK_START));
+    assert!(block.contains("complete -c cargo -n '__fish_seen_subcommand_from make'"));
+    assert!(block
+        .trim_end()
+        .ends_with(crate::completion::FISH_CARGO_MAKE_BLOCK_END));
+}
+
+#[test]
+fn test_merge_cargo_fish_completion_create() {
+    let merged = crate::completion::merge_cargo_fish_completion(None);
+    assert_eq!(merged, crate::completion::fish_cargo_completion_block());
+}
+
+#[test]
+fn test_merge_cargo_fish_completion_appends_without_overwriting() {
+    let existing = "# my cargo completions\ncomplete -c cargo -f -a build\n";
+    let merged = crate::completion::merge_cargo_fish_completion(Some(existing));
+    assert!(merged.starts_with(existing));
+    assert!(merged.contains(crate::completion::FISH_CARGO_MAKE_BLOCK_START));
+    assert!(merged.contains("complete -c cargo -n '__fish_seen_subcommand_from make'"));
+    // Merging again is a no-op (idempotent).
+    assert_eq!(
+        crate::completion::merge_cargo_fish_completion(Some(&merged)),
+        merged
+    );
+}
+
+#[test]
+fn test_merge_cargo_fish_completion_appends_after_missing_newline() {
+    let merged = crate::completion::merge_cargo_fish_completion(Some("# mine"));
+    assert!(merged.starts_with("# mine\n\n# >>>"));
+}
+
+#[test]
+fn test_merge_cargo_fish_completion_replaces_stale_block() {
+    let existing = format!(
+        "# before\n{}\nold block\n{}\n# after\n",
+        crate::completion::FISH_CARGO_MAKE_BLOCK_START,
+        crate::completion::FISH_CARGO_MAKE_BLOCK_END
+    );
+    let merged = crate::completion::merge_cargo_fish_completion(Some(&existing));
+    assert!(merged.starts_with("# before\n"));
+    assert!(merged.ends_with("# after\n"));
+    assert!(!merged.contains("old block"));
+    assert_eq!(
+        merged
+            .matches(crate::completion::FISH_CARGO_MAKE_BLOCK_START)
+            .count(),
+        1
+    );
 }
 
 #[test]

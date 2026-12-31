@@ -298,7 +298,7 @@ fn create_workspace_task_with_members_and_arguments() {
 
     envmnt::set_list(
         "CARGO_MAKE_TASK_ARGS",
-        &vec!["arg1".to_string(), "arg2".to_string()],
+        &["arg1".to_string(), "arg2".to_string()],
     );
 
     let task = create_workspace_task(&crate_info, "some_task");
@@ -351,7 +351,7 @@ fn create_workspace_task_with_included_members() {
 
     envmnt::set_list(
         "CARGO_MAKE_WORKSPACE_INCLUDE_MEMBERS",
-        &vec![
+        &[
             "member1".to_string(),
             "member2".to_string(),
             "dir1/member3".to_string(),
@@ -405,12 +405,12 @@ fn create_workspace_task_with_included_and_skipped_members() {
 
     envmnt::set_list(
         "CARGO_MAKE_WORKSPACE_INCLUDE_MEMBERS",
-        &vec!["member1".to_string(), "member2".to_string()],
+        &["member1".to_string(), "member2".to_string()],
     );
 
     envmnt::set_list(
         "CARGO_MAKE_WORKSPACE_SKIP_MEMBERS",
-        &vec!["member2".to_string(), "dir1/member3".to_string()],
+        &["member2".to_string(), "dir1/member3".to_string()],
     );
 
     profile::set(&profile::default_profile());

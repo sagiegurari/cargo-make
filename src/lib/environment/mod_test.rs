@@ -805,6 +805,38 @@ fn set_env_for_config_profile_override() {
 
 #[test]
 #[ignore]
+fn set_env_for_config_uses_profile_only_value() {
+    // #985
+    let mut profile_env = IndexMap::new();
+    profile_env.insert(
+        "PROFILE_ORDER_TEST_VAR2".to_string(),
+        EnvValue::Value("2".to_string()),
+    );
+    profile_env.insert(
+        "PROFILE_ORDER_TEST_VAR4".to_string(),
+        EnvValue::Value("${PROFILE_ORDER_TEST_VAR3}-4".to_string()),
+    );
+    let mut env = IndexMap::new();
+    env.insert(
+        "PROFILE_ORDER_TEST_VAR3".to_string(),
+        EnvValue::Value("${PROFILE_ORDER_TEST_VAR1}-3".to_string()),
+    );
+    env.insert(
+        "PROFILE_ORDER_TEST_VAR1".to_string(),
+        EnvValue::Value("${PROFILE_ORDER_TEST_VAR2}-1".to_string()),
+    );
+    env.insert(profile::get(), EnvValue::Profile(profile_env));
+
+    set_env_for_config(env, None, true);
+
+    assert!(envmnt::is_equal("PROFILE_ORDER_TEST_VAR1", "2-1"));
+    assert!(envmnt::is_equal("PROFILE_ORDER_TEST_VAR2", "2"));
+    assert!(envmnt::is_equal("PROFILE_ORDER_TEST_VAR3", "2-1-3"));
+    assert!(envmnt::is_equal("PROFILE_ORDER_TEST_VAR4", "2-1-3-4"));
+}
+
+#[test]
+#[ignore]
 fn set_env_files_for_config_files() {
     let mut env = envmnt::parse_file("./src/lib/test/test_files/env.env").unwrap();
     env.extend(envmnt::parse_file("./src/lib/test/test_files/profile.env").unwrap());

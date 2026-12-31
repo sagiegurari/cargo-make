@@ -11,7 +11,7 @@ mod mod_test;
 
 use crate::command;
 use crate::condition;
-use crate::descriptor::env::reorder_env;
+use crate::descriptor::env::{order_env_for_profiles, reorder_env};
 use crate::error::CargoMakeError;
 use crate::io;
 use crate::profile;
@@ -202,7 +202,12 @@ pub(crate) fn set_env_for_config(
     debug!("Setting Up Env.");
 
     let env = reorder_env(&env);
-    for (key, env_value) in &env {
+    let ordered_env = if allow_sub_env {
+        order_env_for_profiles(&env, &profile::get(), additional_profiles)
+    } else {
+        env.iter().collect()
+    };
+    for (key, env_value) in ordered_env {
         debug!("Setting env: {} = {:#?}", key, env_value);
 
         match *env_value {
