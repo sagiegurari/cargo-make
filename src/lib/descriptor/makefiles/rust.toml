@@ -15,6 +15,7 @@ dependencies = [
   "bench-ci-flow",
   "outdated-ci-flow",
   "ci-coverage-flow",
+    "ci-coveralls-flow",
   "post-ci-flow",
 ]
 
@@ -919,6 +920,7 @@ condition = { env_set = ["CARGO_MAKE_MEMBER_TASK"] }
 script = '''
 #prevent codecov publish in member builds
 export CARGO_MAKE_SKIP_CODECOV="true"
+export CARGO_MAKE_SKIP_COVERALLS="true"
 
 #output coverage data goes into workspace level
 export CARGO_MAKE_COVERAGE_REPORT_DIRECTORY="${CARGO_MAKE_WORKSPACE_TARGET_DIRECTORY}/coverage"
@@ -928,6 +930,7 @@ cargo make --loglevel=${CARGO_MAKE_LOG_LEVEL} --profile="${CARGO_MAKE_PROFILE}" 
 unset CARGO_MAKE_COVERAGE_REPORT_DIRECTORY
 unset CARGO_MAKE_WORKSPACE_TARGET_DIRECTORY
 unset CARGO_MAKE_SKIP_CODECOV
+unset CARGO_MAKE_SKIP_COVERALLS
 '''
 
 [tasks.do-on-members.windows]
