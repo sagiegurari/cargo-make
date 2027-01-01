@@ -1862,7 +1862,7 @@ command = "cargo"
 args = ["build", "--target", "${CARGO_MAKE_MATRIX_TARGET}"]
 ```
 
-Dependencies still run once before the matrix. Each combination evaluates its own condition and runs its command, script, or `run_task` with isolated environment and working directory changes. Output is buffered separately for stdout and stderr, then replayed in declaration order; cargo-make logs follow the configured `log_output`. By default, the first failure stops new combinations from starting while already-running combinations finish. If several fail, the earliest in declaration order is reported. Set `ignore_errors = true` to run every combination and succeed despite task errors. `assign` cannot be combined with a parallel matrix.
+Dependencies still run once before the matrix. Each combination evaluates its own condition and runs its command, script, or `run_task` with isolated environment and working directory changes. Output is buffered separately for stdout and stderr, then replayed in declaration order; cargo-make logs go to stdout as usual. By default, the first failure stops new combinations from starting while already-running combinations finish. If several fail, the earliest in declaration order is reported. Set `ignore_errors = true` to run every combination and succeed despite task errors. `assign` cannot be combined with a parallel matrix.
 
 <a name="usage-ignoring-errors"></a>
 ### Ignoring Errors

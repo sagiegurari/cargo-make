@@ -415,7 +415,6 @@ struct MatrixChild {
     step: Step,
     previous_child_config: Option<std::ffi::OsString>,
     log_level: String,
-    log_output: String,
     color: bool,
 }
 
@@ -466,14 +465,10 @@ fn read_matrix_child(path: &std::path::Path) -> Result<MatrixChild, CargoMakeErr
 }
 
 fn matrix_child_flow(child: &MatrixChild) -> Result<FlowInfo, CargoMakeError> {
-    let output = logger::LogOutput::parse(&child.log_output).ok_or_else(|| {
-        CargoMakeError::InvalidConfig("invalid matrix child log output".to_string())
-    })?;
     logger::init(&logger::LoggerOptions {
         name: "cargo-make".to_string(),
         level: child.log_level.clone(),
         color: child.color,
-        output,
     });
     let skip_tasks_pattern = child
         .skip_tasks_pattern
@@ -570,7 +565,6 @@ fn run_parallel_matrix(
         step: child_step,
         previous_child_config: std::env::var_os(MATRIX_CHILD_CONFIG_ENV),
         log_level: logger::get_log_level(),
-        log_output: logger::get_log_output().name().to_string(),
         color: !envmnt::is("CARGO_MAKE_DISABLE_COLOR"),
     };
     let file = matrix_child_file(&child)?;

@@ -326,8 +326,6 @@ echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
             "--no-color",
             "--loglevel",
             "verbose",
-            "--log-output",
-            "stderr",
             "matrix-args",
             "one",
             "two words",
@@ -341,10 +339,10 @@ echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
     assert_eq!(stdout.matches("ARG-one-two words").count(), 2, "{stdout}");
     assert_eq!(stdout.matches("STATE-original").count(), 2, "{stdout}");
     assert!(
-        stderr.contains("Running Task: cargo_make_run_fork")
-            && stderr.contains("Execute Command:")
-            && stderr.contains("--cargo-make-internal-matrix-body"),
-        "{stderr}"
+        stdout.contains("Running Task: cargo_make_run_fork")
+            && stdout.contains("Execute Command:")
+            && stdout.contains("--cargo-make-internal-matrix-body"),
+        "{stdout}"
     );
 }
 
@@ -386,7 +384,7 @@ script = ['echo "RESTORED-${CARGO_MAKE_MATRIX_AXIS}-${TASK_ONLY}"']
 }
 
 #[test]
-fn explicit_stdout_logs_are_preserved() {
+fn stdout_logs_are_preserved() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(
         directory.path().join("Makefile.toml"),
@@ -405,8 +403,6 @@ script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
             "make",
             "--disable-check-for-updates",
             "--no-color",
-            "--log-output",
-            "stdout",
             "matrix-log",
         ])
         .output()
