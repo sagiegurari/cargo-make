@@ -3690,7 +3690,7 @@ OPTIONS:
     --env-file <FILE>                    Set environment variables from provided file
     --env, -e <ENV>                      Set environment variables
     --loglevel, -l <LOG LEVEL>           The log level (verbose, info, error, off) [default: info]
-        --log-output <LOG OUTPUT>          The log output stream (stdout, stderr) [default: stderr]
+    --log-output <LOG OUTPUT>           The log output stream (stdout, stderr) [default: stderr]
     --verbose, -v                        Sets the log level to verbose (shorthand for --loglevel verbose)
     --quiet                              Sets the log level to error (shorthand for --loglevel error)
     --silent                             Sets the log level to off (shorthand for --loglevel off)
