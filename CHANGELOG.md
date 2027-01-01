@@ -1,5 +1,9 @@
 ## CHANGELOG
 
+### v0.40.0 (2026-12-31)
+
+* Enhancement: Run matrix combinations in isolated parallel subprocesses with `parallel` and `jobs`, ordered buffered output, and fail-fast scheduling.
+
 ### v0.39.0 (2026-12-31)
 
 * Enhancement: Added global before_each_task/after_each_task hooks wrapping each public task, with CARGO_MAKE_HOOK_CALLER env var and per task override/disable #1268

@@ -2996,3 +2996,11 @@ fn expand_matrix_rejects_empty_axis_and_invalid_key() {
         "CARGO_MAKE_MATRIX_MY_TARGET"
     );
 }
+
+#[test]
+fn matrix_jobs_respects_available_and_cap() {
+    assert_eq!(matrix_jobs(None, 0, 5), 1);
+    assert_eq!(matrix_jobs(None, 8, 3), 3);
+    assert_eq!(matrix_jobs(Some(2), 8, 5), 2);
+    assert_eq!(matrix_jobs(Some(9), 1, 3), 3);
+}

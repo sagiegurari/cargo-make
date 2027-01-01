@@ -43,6 +43,7 @@
     * [Setting Up Working Directory](#usage-setting-up-working-directory)
     * [Capturing Task Output](#usage-capturing-task-output)
     * [Matrix Tasks](#usage-matrix-tasks)
+        * [Parallel Matrix Tasks](#usage-matrix-parallel)
     * [Ignoring Errors](#usage-ignoring-errors)
     * [Conditions](#usage-conditions)
         * [Criteria](#usage-conditions-structure)
@@ -1845,6 +1846,23 @@ args = ["build", "--target", "${CARGO_MAKE_MATRIX_TARGET}"]
 ```
 
 The example above runs the command 4 times: each `target` value combined with each `os` value, with `CARGO_MAKE_MATRIX_TARGET` and `CARGO_MAKE_MATRIX_OS` set for the current combination. An empty matrix, an axis with no values, or an axis name containing characters other than letters, digits, `_` and `-` is an error.
+
+<a name="usage-matrix-parallel"></a>
+
+#### Parallel Matrix Tasks
+
+Set `parallel = true` to run matrix combinations in isolated forked processes. `jobs` limits concurrent combinations and must be at least 1. If omitted, it defaults to the available parallelism (or 1 if unavailable), capped at the number of combinations. Setting `jobs` above 1 also enables parallel execution; `jobs = 1` alone remains sequential. Parallel execution requires a matrix.
+
+```toml
+[tasks.build-matrix]
+matrix = { target = ["a", "b"], os = ["linux", "mac"] }
+parallel = true
+jobs = 2
+command = "cargo"
+args = ["build", "--target", "${CARGO_MAKE_MATRIX_TARGET}"]
+```
+
+Dependencies still run once before the matrix. Each combination evaluates its own condition and runs its command, script, or `run_task` with isolated environment and working directory changes. Output is buffered separately for stdout and stderr, then replayed in declaration order; cargo-make logs follow the configured `log_output`. By default, the first failure stops new combinations from starting while already-running combinations finish. If several fail, the earliest in declaration order is reported. Set `ignore_errors = true` to run every combination and succeed despite task errors. `assign` cannot be combined with a parallel matrix.
 
 <a name="usage-ignoring-errors"></a>
 ### Ignoring Errors

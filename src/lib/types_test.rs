@@ -1,5 +1,33 @@
 use super::*;
 
+#[test]
+fn matrix_parallel_fields_round_trip_and_merge() {
+    let mut task: Task = toml::from_str(
+        r#"
+matrix = { axis = ["a", "b"] }
+parallel = true
+jobs = 3
+"#,
+    )
+    .unwrap();
+    let serialized = serde_json::to_string(&task).unwrap();
+    let round_trip: Task = serde_json::from_str(&serialized).unwrap();
+    assert_eq!(round_trip.parallel, Some(true));
+    assert_eq!(round_trip.jobs, Some(3));
+    assert_eq!(round_trip.matrix, task.matrix);
+
+    let mut platform: PlatformOverrideTask = toml::from_str("jobs = 2").unwrap();
+    platform.extend(&mut task);
+    assert_eq!(platform.matrix, task.matrix);
+    assert_eq!(platform.parallel, Some(true));
+    assert_eq!(platform.jobs, Some(2));
+
+    let mut extension: Task = toml::from_str("parallel = false\njobs = 1").unwrap();
+    extension.extend(&task);
+    assert_eq!(extension.parallel, Some(true));
+    assert_eq!(extension.jobs, Some(3));
+}
+
 fn get_script_as_vec(script: Option<ScriptValue>) -> Vec<String> {
     match script.unwrap() {
         ScriptValue::Text(value) => value.clone(),
@@ -1817,6 +1845,8 @@ fn task_extend_both_have_misc_data() {
     let extended = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         command: None,
@@ -1933,6 +1963,8 @@ fn task_extend_extended_have_all_fields() {
     let mut base = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate1".to_string())),
         command: Some("test1".to_string()),
@@ -1987,6 +2019,8 @@ fn task_extend_extended_have_all_fields() {
     let extended = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -2052,6 +2086,8 @@ fn task_extend_extended_have_all_fields() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2109,6 +2145,8 @@ fn task_extend_extended_have_all_fields() {
         windows: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2166,6 +2204,8 @@ fn task_extend_extended_have_all_fields() {
         mac: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -2223,6 +2263,8 @@ fn task_extend_extended_have_all_fields() {
         freebsd: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -2383,6 +2425,8 @@ fn task_extend_clear_with_no_data() {
     let mut base = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -2448,6 +2492,8 @@ fn task_extend_clear_with_no_data() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2505,6 +2551,8 @@ fn task_extend_clear_with_no_data() {
         windows: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2562,6 +2610,8 @@ fn task_extend_clear_with_no_data() {
         mac: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -2619,6 +2669,8 @@ fn task_extend_clear_with_no_data() {
         freebsd: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -2731,6 +2783,8 @@ fn task_extend_clear_with_all_data() {
     let extended = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
@@ -2796,6 +2850,8 @@ fn task_extend_clear_with_all_data() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(true),
             description: None,
             category: None,
@@ -2853,6 +2909,8 @@ fn task_extend_clear_with_all_data() {
         windows: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -2910,6 +2968,8 @@ fn task_extend_clear_with_all_data() {
         mac: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -2967,6 +3027,8 @@ fn task_extend_clear_with_all_data() {
         freebsd: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -3111,6 +3173,8 @@ fn task_get_normalized_task_undefined() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(false),
         alias: Some("alias".to_string()),
         linux_alias: Some("linux".to_string()),
@@ -3256,6 +3320,8 @@ fn task_get_normalized_task_with_override_no_clear() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3321,6 +3387,8 @@ fn task_get_normalized_task_with_override_no_clear() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: None,
             description: None,
             category: None,
@@ -3501,6 +3569,8 @@ fn task_get_normalized_task_with_override_clear_false() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3566,6 +3636,8 @@ fn task_get_normalized_task_with_override_clear_false() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -3750,6 +3822,8 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -3815,6 +3889,8 @@ fn task_get_normalized_task_with_override_clear_false_partial_override() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(false),
             description: None,
             category: None,
@@ -3943,6 +4019,8 @@ fn task_get_normalized_task_with_override_clear_true() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
+        jobs: None,
         clear: Some(true),
         alias: Some("bad".to_string()),
         linux_alias: Some("bad".to_string()),
@@ -4008,6 +4086,8 @@ fn task_get_normalized_task_with_override_clear_true() {
         linux: Some(PlatformOverrideTask {
             assign: None,
             matrix: None,
+            parallel: None,
+            jobs: None,
             clear: Some(true),
             description: None,
             category: None,

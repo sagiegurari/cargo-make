@@ -15,7 +15,12 @@ mod runner_test;
 use indexmap::IndexMap;
 use regex::Regex;
 use std::cell::RefCell;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::{Command, Output, Stdio};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::SystemTime;
 
@@ -375,6 +380,252 @@ fn expand_matrix(
     Ok(combinations)
 }
 
+#[derive(Serialize, Deserialize)]
+struct MatrixChild {
+    config: Config,
+    task: String,
+    env_info: EnvInfo,
+    disable_workspace: bool,
+    disable_on_error: bool,
+    allow_private: bool,
+    skip_init_end_tasks: bool,
+    skip_tasks_pattern: Option<String>,
+    cli_arguments: Option<Vec<String>>,
+    step: Step,
+    log_level: String,
+    log_output: String,
+    color: bool,
+}
+
+struct MatrixChildFile(PathBuf);
+
+impl Drop for MatrixChildFile {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_file(&self.0) {
+            error!("Unable to remove matrix child configuration: {}", error);
+        }
+    }
+}
+
+fn matrix_child_file(child: &MatrixChild) -> Result<MatrixChildFile, CargoMakeError> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "cargo-make-matrix-{}-{}",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.into()),
+        };
+        let guard = MatrixChildFile(path);
+        serde_json::to_writer(&mut file, child)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))?;
+        file.flush()?;
+        return Ok(guard);
+    }
+}
+
+pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeError> {
+    let file = std::fs::File::open(path)?;
+    let child: MatrixChild = serde_json::from_reader(file)
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))?;
+    let output = logger::LogOutput::parse(&child.log_output).ok_or_else(|| {
+        CargoMakeError::InvalidConfig("invalid matrix child log output".to_string())
+    })?;
+    logger::init(&logger::LoggerOptions {
+        name: "cargo-make".to_string(),
+        level: child.log_level,
+        color: child.color,
+        output,
+    });
+    let skip_tasks_pattern = child
+        .skip_tasks_pattern
+        .map(|pattern| Regex::new(&pattern))
+        .transpose()
+        .map_err(|error| CargoMakeError::InvalidConfig(error.to_string()))?;
+    let flow_info = FlowInfo {
+        config: child.config,
+        task: child.task,
+        env_info: child.env_info,
+        disable_workspace: child.disable_workspace,
+        disable_on_error: child.disable_on_error,
+        allow_private: child.allow_private,
+        skip_init_end_tasks: child.skip_init_end_tasks,
+        skip_tasks_pattern,
+        cli_arguments: child.cli_arguments,
+    };
+    run_task(
+        &flow_info,
+        Rc::new(RefCell::new(FlowState::new())),
+        &child.step,
+    )
+}
+
+fn matrix_jobs(jobs: Option<usize>, available: usize, combinations: usize) -> usize {
+    jobs.unwrap_or(available.max(1)).min(combinations)
+}
+
+fn run_parallel_matrix(
+    flow_info: &FlowInfo,
+    step: &Step,
+    combinations: &[Vec<(String, String)>],
+) -> Result<(), CargoMakeError> {
+    let mut child_step = step.clone();
+    child_step.config.matrix = None;
+    child_step.config.parallel = None;
+    child_step.config.jobs = None;
+    let child = MatrixChild {
+        config: flow_info.config.clone(),
+        task: flow_info.task.clone(),
+        env_info: flow_info.env_info.clone(),
+        disable_workspace: flow_info.disable_workspace,
+        disable_on_error: flow_info.disable_on_error,
+        allow_private: flow_info.allow_private,
+        skip_init_end_tasks: flow_info.skip_init_end_tasks,
+        skip_tasks_pattern: flow_info
+            .skip_tasks_pattern
+            .as_ref()
+            .map(ToString::to_string),
+        cli_arguments: flow_info.cli_arguments.clone(),
+        step: child_step,
+        log_level: logger::get_log_level(),
+        log_output: logger::get_log_output().name().to_string(),
+        color: !envmnt::is("CARGO_MAKE_DISABLE_COLOR"),
+    };
+    let file = matrix_child_file(&child)?;
+    let executable = std::env::current_exe()?;
+    let jobs = matrix_jobs(
+        step.config.jobs,
+        thread::available_parallelism().map_or(1, |count| count.get()),
+        combinations.len(),
+    );
+    let ignore_errors = step.config.ignore_errors.unwrap_or(false);
+    type WorkerResult = Option<std::io::Result<Output>>;
+    let (sender, receiver) = mpsc::channel::<(usize, usize, WorkerResult)>();
+    let failed = Arc::new(Mutex::new(false));
+    let mut next = 0;
+    let mut running = 0;
+    let mut replay = 0;
+    let mut stopped = false;
+    let mut results: Vec<Option<WorkerResult>> = (0..combinations.len()).map(|_| None).collect();
+    let mut first_error = None;
+
+    thread::scope(|scope| {
+        let mut workers = Vec::new();
+        for worker in 0..jobs {
+            let (work_sender, work_receiver) = mpsc::channel::<usize>();
+            workers.push(work_sender);
+            let sender = sender.clone();
+            let executable = &executable;
+            let path = &file.0;
+            let failed = Arc::clone(&failed);
+            scope.spawn(move || {
+                while let Ok(index) = work_receiver.recv() {
+                    let process = {
+                        let stopped = failed.lock().expect("matrix scheduler lock poisoned");
+                        if *stopped {
+                            None
+                        } else {
+                            Some(
+                                Command::new(executable)
+                                    .arg("--cargo-make-internal-matrix")
+                                    .arg(path)
+                                    .envs(
+                                        combinations[index].iter().map(|(key, value)| (key, value)),
+                                    )
+                                    .stdin(Stdio::inherit())
+                                    .stdout(Stdio::piped())
+                                    .stderr(Stdio::piped())
+                                    .spawn(),
+                            )
+                        }
+                    };
+                    let result =
+                        process.map(|process| process.and_then(|child| child.wait_with_output()));
+                    if matches!(&result, Some(Err(_)))
+                        || (!ignore_errors
+                            && matches!(&result, Some(Ok(output)) if !output.status.success()))
+                    {
+                        *failed.lock().expect("matrix scheduler lock poisoned") = true;
+                    }
+                    if sender.send((worker, index, result)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        for worker in &workers {
+            worker.send(next).expect("matrix worker terminated");
+            next += 1;
+            running += 1;
+        }
+        while running > 0 || (!stopped && next < combinations.len()) {
+            if running == 0 {
+                break;
+            }
+            let (worker, index, result) = receiver.recv().expect("matrix worker terminated");
+            running -= 1;
+            if matches!(&result, Some(Err(_)))
+                || (!ignore_errors
+                    && matches!(&result, Some(Ok(output)) if !output.status.success()))
+            {
+                stopped = true;
+            }
+            results[index] = Some(result);
+            while replay < next {
+                let Some(result) = results[replay].take() else {
+                    break;
+                };
+                match result {
+                    None => {}
+                    Some(Ok(output)) => {
+                        if let Err(error) = std::io::stdout().write_all(&output.stdout) {
+                            first_error.get_or_insert(CargoMakeError::from(error));
+                            stopped = true;
+                        }
+                        if let Err(error) = std::io::stderr().write_all(&output.stderr) {
+                            first_error.get_or_insert(CargoMakeError::from(error));
+                            stopped = true;
+                        }
+                        if !output.status.success() && !ignore_errors {
+                            first_error.get_or_insert(CargoMakeError::ExitCodeError(
+                                output.status.code().unwrap_or(-1),
+                            ));
+                        }
+                    }
+                    Some(Err(error)) => {
+                        first_error.get_or_insert(CargoMakeError::from(error));
+                        stopped = true;
+                    }
+                }
+                replay += 1;
+            }
+            if !stopped
+                && !*failed.lock().expect("matrix scheduler lock poisoned")
+                && next < combinations.len()
+            {
+                workers[worker]
+                    .send(next)
+                    .expect("matrix worker terminated");
+                next += 1;
+                running += 1;
+            }
+        }
+        drop(workers);
+    });
+    first_error.map_or(Ok(()), Err)
+}
+
 pub(crate) fn run_task(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
@@ -412,6 +663,22 @@ pub(crate) fn run_task_with_options(
     step: &Step,
     options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
+    let parallel = step.config.parallel.unwrap_or(false) || step.config.jobs.unwrap_or(1) > 1;
+    if step.config.jobs == Some(0) {
+        return Err(CargoMakeError::InvalidConfig(
+            "matrix jobs must be at least 1".to_string(),
+        ));
+    }
+    if parallel && step.config.matrix.is_none() {
+        return Err(CargoMakeError::InvalidConfig(
+            "parallel requires a matrix".to_string(),
+        ));
+    }
+    if parallel && step.config.assign.is_some() {
+        return Err(CargoMakeError::InvalidConfig(
+            "assign cannot be used with a parallel matrix".to_string(),
+        ));
+    }
     match &step.config.assign {
         Some(assign_name) => {
             validate_assign_name(assign_name)?;
@@ -435,6 +702,9 @@ fn run_task_with_options_inner(
 ) -> Result<(), CargoMakeError> {
     if let Some(matrix) = &step.config.matrix {
         let combinations = expand_matrix(matrix)?;
+        if step.config.parallel.unwrap_or(false) || step.config.jobs.unwrap_or(1) > 1 {
+            return run_parallel_matrix(flow_info, step, &combinations);
+        }
         let mut previous: Vec<(String, Option<std::ffi::OsString>)> = Vec::new();
         for (env_name, _) in &combinations[0] {
             previous.push((env_name.clone(), std::env::var_os(env_name)));

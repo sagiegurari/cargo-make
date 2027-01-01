@@ -1,0 +1,416 @@
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+
+fn platform() -> &'static str {
+    match std::env::consts::OS {
+        "macos" => "mac",
+        "windows" => "windows",
+        "freebsd" => "freebsd",
+        "openbsd" => "openbsd",
+        "netbsd" => "netbsd",
+        "dragonfly" => "dragonfly",
+        _ => "linux",
+    }
+}
+
+fn wait_for(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !path.exists() {
+        assert!(Instant::now() < deadline, "timed out waiting for {path:?}");
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn matrix_worker() {
+    let Ok(mode) = std::env::var("MATRIX_TEST_MODE") else {
+        return;
+    };
+    let directory = std::env::var("MATRIX_TEST_DIR").unwrap();
+    let directory = Path::new(&directory);
+    let value = std::env::var("CARGO_MAKE_MATRIX_AXIS").unwrap();
+    fs::write(directory.join(format!("start-{value}")), "").unwrap();
+    match mode.as_str() {
+        "ordered" | "pair" => {
+            if value == "a" {
+                wait_for(&directory.join("start-b"));
+                wait_for(&directory.join(if mode == "ordered" {
+                    "start-c"
+                } else {
+                    "done-b"
+                }));
+            } else if value == "b" {
+                wait_for(&directory.join("start-a"));
+                println!("BLOCK-b");
+                eprintln!("ERROR-b");
+                fs::write(directory.join("done-b"), "").unwrap();
+                return;
+            }
+            println!("BLOCK-{value}");
+            eprintln!("ERROR-{value}");
+        }
+        "fail-two" => {
+            if value == "a" {
+                wait_for(&directory.join("start-b"));
+                wait_for(&directory.join("fail-b"));
+                std::process::exit(41);
+            } else if value == "b" {
+                wait_for(&directory.join("start-a"));
+                fs::write(directory.join("fail-b"), "").unwrap();
+                std::process::exit(42);
+            }
+        }
+        "fail" => {
+            if value == "a" {
+                std::process::exit(41);
+            }
+        }
+        "held" => {
+            assert_eq!(std::env::var("TASK_ONLY").unwrap(), value);
+            assert_eq!(std::env::current_dir().unwrap(), directory.join("sub"));
+            wait_for(&directory.join("release"));
+        }
+        "parent" => {
+            assert_eq!(value, "parent");
+            assert_eq!(std::env::var("TASK_ONLY").unwrap(), "original");
+            println!("PARENT-parent");
+        }
+        _ => panic!("unknown mode"),
+    }
+}
+
+#[test]
+fn jobs_cap_concurrency_and_isolate_task_environment_and_cwd() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::create_dir(directory.path().join("sub")).unwrap();
+    let executable =
+        serde_json::to_string(std::env::current_exe().unwrap().to_str().unwrap()).unwrap();
+    let dir = serde_json::to_string(directory.path().to_str().unwrap()).unwrap();
+    let makefile = format!(
+        r#"[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.test]
+workspace = false
+matrix = {{ axis = ["a", "b", "c"] }}
+parallel = true
+jobs = 1
+cwd = "sub"
+env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "held", TASK_ONLY = "${{CARGO_MAKE_MATRIX_AXIS}}" }}
+command = {executable}
+args = ["--exact", "matrix_worker", "--nocapture"]
+[tasks.test.{platform}]
+jobs = 2
+"#,
+        platform = platform()
+    );
+    fs::write(directory.path().join("Makefile.toml"), makefile).unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory.path())
+        .args(["make", "--disable-check-for-updates", "--no-color", "test"])
+        .env_remove("TASK_ONLY")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_for(&directory.path().join("start-a"));
+    wait_for(&directory.path().join("start-b"));
+    assert!(!directory.path().join("start-c").exists());
+    fs::write(directory.path().join("release"), "").unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(directory.path().join("start-c").exists());
+}
+
+#[test]
+fn print_steps_shows_parallel_fields() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("Makefile.toml"),
+        r#"[tasks.matrix-listing]
+workspace = false
+matrix = { axis = ["a", "b"] }
+parallel = true
+jobs = 2
+command = "echo"
+"#,
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory.path())
+        .args([
+            "make",
+            "--disable-check-for-updates",
+            "--no-color",
+            "--print-steps",
+            "matrix-listing",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("parallel: Some("), "{stdout}");
+    assert!(stdout.contains("jobs: Some("), "{stdout}");
+}
+
+fn run_matrix(directory: &Path, mode: &str, extra: &str) -> Output {
+    let executable = std::env::current_exe().unwrap();
+    let executable = serde_json::to_string(executable.to_str().unwrap()).unwrap();
+    let dir = serde_json::to_string(directory.to_str().unwrap()).unwrap();
+    let makefile = format!(
+        r#"[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.test]
+workspace = false
+matrix = {{ axis = ["a", "b", "c"] }}
+parallel = true
+{extra}
+env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "{mode}" }}
+command = {executable}
+args = ["--exact", "matrix_worker", "--nocapture"]
+"#
+    );
+    fs::write(directory.join("Makefile.toml"), makefile).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory)
+        .args(["make", "--disable-check-for-updates", "--no-color", "test"])
+        .env("CARGO_MAKE_MATRIX_AXIS", "parent")
+        .output()
+        .unwrap()
+}
+
+fn run_makefile(directory: &Path, makefile: &str, task: &str) -> Output {
+    fs::write(directory.join("Makefile.toml"), makefile).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory)
+        .args(["make", "--disable-check-for-updates", "--no-color", task])
+        .env("CARGO_MAKE_MATRIX_AXIS", "parent")
+        .env("TASK_ONLY", "original")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn invalid_parallel_options_are_reported() {
+    for (definition, expected) in [
+        (
+            "matrix = { axis = ['a'] }\njobs = 0",
+            "jobs must be at least 1",
+        ),
+        ("parallel = true", "parallel requires a matrix"),
+        ("jobs = 2", "parallel requires a matrix"),
+        (
+            "matrix = { axis = ['a'] }\nparallel = true\nassign = 'OUT'",
+            "assign cannot be used",
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let makefile = format!(
+            "[tasks.test]\nworkspace = false\n{definition}\ncommand = 'echo'\nargs = ['bad']\n"
+        );
+        let output = run_makefile(directory.path(), &makefile, "test");
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains(expected));
+    }
+}
+
+#[test]
+fn jobs_implies_parallel_and_parent_environment_is_preserved() {
+    let directory = tempfile::tempdir().unwrap();
+    let executable =
+        serde_json::to_string(std::env::current_exe().unwrap().to_str().unwrap()).unwrap();
+    let dir = serde_json::to_string(directory.path().to_str().unwrap()).unwrap();
+    let makefile = format!(
+        r#"[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.dep]
+workspace = false
+script = ['echo MATRIX-DEPENDENCY']
+[tasks.matrix]
+workspace = false
+dependencies = ["dep"]
+matrix = {{ axis = ["a", "b"] }}
+jobs = 2
+env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "pair", TASK_ONLY = "${{CARGO_MAKE_MATRIX_AXIS}}" }}
+command = {executable}
+args = ["--exact", "matrix_worker", "--nocapture"]
+[tasks.verify]
+workspace = false
+dependencies = ["matrix"]
+env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "parent" }}
+command = {executable}
+args = ["--exact", "matrix_worker", "--nocapture"]
+"#
+    );
+    let output = run_makefile(directory.path(), &makefile, "verify");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("PARENT-parent"), "{stdout}");
+    assert_eq!(stdout.matches("MATRIX-DEPENDENCY").count(), 1);
+}
+
+#[test]
+fn condition_script_and_run_task_execute_in_child() {
+    let directory = tempfile::tempdir().unwrap();
+    let makefile = r#"
+[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.inner]
+workspace = false
+script = ['echo "INNER-${CARGO_MAKE_MATRIX_AXIS}"']
+[tasks.matrix]
+workspace = false
+matrix = { axis = ["true", "false"] }
+parallel = true
+jobs = 2
+condition = { env_true = ["CARGO_MAKE_MATRIX_AXIS"] }
+run_task = "inner"
+"#;
+    let output = run_makefile(directory.path(), makefile, "matrix");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("INNER-true"), "{stdout}");
+    assert!(!stdout.contains("INNER-false"), "{stdout}");
+}
+
+#[test]
+fn jobs_one_keeps_sequential_semantics_and_runs_dependencies_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let makefile = r#"
+[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.dep]
+workspace = false
+script = ['echo DEPENDENCY']
+[tasks.matrix]
+workspace = false
+dependencies = ["dep"]
+matrix = { axis = ["a", "b"] }
+jobs = 1
+env = { TASK_ONLY = "${CARGO_MAKE_MATRIX_AXIS}" }
+script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
+[tasks.verify]
+workspace = false
+dependencies = ["matrix"]
+script = ['echo "RESTORED-${CARGO_MAKE_MATRIX_AXIS}-${TASK_ONLY}"']
+"#;
+    let output = run_makefile(directory.path(), makefile, "verify");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(stdout.matches("DEPENDENCY").count(), 1);
+    assert!(stdout.find("VALUE-a").unwrap() < stdout.find("VALUE-b").unwrap());
+    assert!(stdout.contains("RESTORED-parent-b"), "{stdout}");
+}
+
+#[test]
+fn explicit_stdout_logs_are_preserved() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("Makefile.toml"),
+        r#"[tasks.matrix-log]
+workspace = false
+matrix = { axis = ["a", "b"] }
+parallel = true
+script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
+"#,
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory.path())
+        .args([
+            "make",
+            "--disable-check-for-updates",
+            "--no-color",
+            "--log-output",
+            "stdout",
+            "matrix-log",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("[cargo-make]"));
+    assert!(stdout.find("VALUE-a").unwrap() < stdout.find("VALUE-b").unwrap());
+}
+
+#[test]
+fn output_is_ordered_and_separated_despite_completion_order() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = run_matrix(directory.path(), "ordered", "jobs = 2");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(stdout.find("BLOCK-a").unwrap() < stdout.find("BLOCK-b").unwrap());
+    assert!(stdout.find("BLOCK-b").unwrap() < stdout.find("BLOCK-c").unwrap());
+    assert!(!stdout.contains("ERROR-"));
+    assert!(stderr.find("ERROR-a").unwrap() < stderr.find("ERROR-b").unwrap());
+    assert!(stderr.find("ERROR-b").unwrap() < stderr.find("ERROR-c").unwrap());
+    assert!(!stderr.contains("BLOCK-"));
+}
+
+#[test]
+fn fail_fast_and_ignore_errors() {
+    for (jobs, mode, ignore, expected) in [
+        (1, "fail", false, vec!["a"]),
+        (2, "fail-two", false, vec!["a", "b"]),
+        (1, "fail", true, vec!["a", "b", "c"]),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let output = run_matrix(
+            directory.path(),
+            mode,
+            &format!("jobs = {jobs}\nignore_errors = {ignore}"),
+        );
+        assert_eq!(
+            output.status.success(),
+            ignore,
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        for value in ["a", "b", "c"] {
+            assert_eq!(
+                directory.path().join(format!("start-{value}")).exists(),
+                expected.contains(&value)
+            );
+        }
+        if mode == "fail-two" {
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert!(
+                stderr.find("exit code: 41").unwrap() < stderr.find("exit code: 42").unwrap(),
+                "{stderr}"
+            );
+            assert!(stderr.trim_end().ends_with("exit code: 41"), "{stderr}");
+        }
+    }
+}
