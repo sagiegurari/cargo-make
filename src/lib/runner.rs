@@ -391,6 +391,8 @@ struct MatrixChild {
     skip_init_end_tasks: bool,
     skip_tasks_pattern: Option<String>,
     cli_arguments: Option<Vec<String>>,
+    flow_state: FlowState,
+    plugins_enabled: bool,
     step: Step,
     log_level: String,
     log_output: String,
@@ -464,10 +466,13 @@ pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeEr
         skip_tasks_pattern,
         cli_arguments: child.cli_arguments,
     };
-    run_task(
+    run_task_with_options(
         &flow_info,
-        Rc::new(RefCell::new(FlowState::new())),
+        Rc::new(RefCell::new(child.flow_state)),
         &child.step,
+        &RunTaskOptions {
+            plugins_enabled: child.plugins_enabled,
+        },
     )
 }
 
@@ -477,8 +482,10 @@ fn matrix_jobs(jobs: Option<usize>, available: usize, combinations: usize) -> us
 
 fn run_parallel_matrix(
     flow_info: &FlowInfo,
+    flow_state: &FlowState,
     step: &Step,
     combinations: &[Vec<(String, String)>],
+    options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
     let mut child_step = step.clone();
     child_step.config.matrix = None;
@@ -497,6 +504,8 @@ fn run_parallel_matrix(
             .as_ref()
             .map(ToString::to_string),
         cli_arguments: flow_info.cli_arguments.clone(),
+        flow_state: flow_state.clone(),
+        plugins_enabled: options.plugins_enabled,
         step: child_step,
         log_level: logger::get_log_level(),
         log_output: logger::get_log_output().name().to_string(),
@@ -703,7 +712,13 @@ fn run_task_with_options_inner(
     if let Some(matrix) = &step.config.matrix {
         let combinations = expand_matrix(matrix)?;
         if step.config.parallel.unwrap_or(false) || step.config.jobs.unwrap_or(1) > 1 {
-            return run_parallel_matrix(flow_info, step, &combinations);
+            return run_parallel_matrix(
+                flow_info,
+                &flow_state.borrow(),
+                step,
+                &combinations,
+                options,
+            );
         }
         let mut previous: Vec<(String, Option<std::ffi::OsString>)> = Vec::new();
         for (env_name, _) in &combinations[0] {

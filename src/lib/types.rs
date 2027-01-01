@@ -402,7 +402,7 @@ pub struct FlowInfo {
     pub cli_arguments: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
 /// Holds mutable flow state
 pub struct FlowState {
     /// timing info for summary
