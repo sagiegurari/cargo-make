@@ -296,6 +296,43 @@ run_task = "inner"
 }
 
 #[test]
+fn forked_matrix_forwards_task_arguments() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("Makefile.toml"),
+        r#"[tasks.matrix-args]
+workspace = false
+matrix = { axis = ["a", "b"] }
+parallel = true
+script = '''
+#!@duckscript
+echo "ARG-${1}-${2}"
+'''
+"#,
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .current_dir(directory.path())
+        .args([
+            "make",
+            "--disable-check-for-updates",
+            "--no-color",
+            "matrix-args",
+            "one",
+            "two words",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(stdout.matches("ARG-one-two words").count(), 2, "{stdout}");
+}
+
+#[test]
 fn jobs_one_keeps_sequential_semantics_and_runs_dependencies_once() {
     let directory = tempfile::tempdir().unwrap();
     let makefile = r#"

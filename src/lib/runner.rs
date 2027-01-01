@@ -390,7 +390,7 @@ struct MatrixChild {
     allow_private: bool,
     skip_init_end_tasks: bool,
     skip_tasks_pattern: Option<String>,
-    cli_arguments: Option<Vec<String>>,
+    cli_argument_count: Option<usize>,
     flow_state: FlowState,
     plugins_enabled: bool,
     step: Step,
@@ -437,7 +437,10 @@ fn matrix_child_file(child: &MatrixChild) -> Result<MatrixChildFile, CargoMakeEr
     }
 }
 
-pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeError> {
+pub(crate) fn run_matrix_child(
+    path: &std::path::Path,
+    proxy_arguments: Vec<std::ffi::OsString>,
+) -> Result<(), CargoMakeError> {
     let file = std::fs::File::open(path)?;
     let child: MatrixChild = serde_json::from_reader(file)
         .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))?;
@@ -455,6 +458,24 @@ pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeEr
         .map(|pattern| Regex::new(&pattern))
         .transpose()
         .map_err(|error| CargoMakeError::InvalidConfig(error.to_string()))?;
+    let cli_arguments = child
+        .cli_argument_count
+        .map(|count| {
+            let start = proxy_arguments.len().checked_sub(count).ok_or_else(|| {
+                CargoMakeError::InvalidConfig("missing matrix child arguments".to_string())
+            })?;
+            proxy_arguments[start..]
+                .iter()
+                .map(|argument| {
+                    argument.to_str().map(str::to_owned).ok_or_else(|| {
+                        CargoMakeError::InvalidConfig(
+                            "invalid matrix child argument encoding".to_string(),
+                        )
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?;
     let flow_info = FlowInfo {
         config: child.config,
         task: child.task,
@@ -464,7 +485,7 @@ pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeEr
         allow_private: child.allow_private,
         skip_init_end_tasks: child.skip_init_end_tasks,
         skip_tasks_pattern,
-        cli_arguments: child.cli_arguments,
+        cli_arguments,
     };
     run_task_with_options(
         &flow_info,
@@ -503,7 +524,7 @@ fn run_parallel_matrix(
             .skip_tasks_pattern
             .as_ref()
             .map(ToString::to_string),
-        cli_arguments: flow_info.cli_arguments.clone(),
+        cli_argument_count: flow_info.cli_arguments.as_ref().map(Vec::len),
         flow_state: flow_state.clone(),
         plugins_enabled: options.plugins_enabled,
         step: child_step,
@@ -513,6 +534,11 @@ fn run_parallel_matrix(
     };
     let file = matrix_child_file(&child)?;
     let executable = std::env::current_exe()?;
+    let fork_step = create_fork_step(flow_info);
+    let fork_arguments = fork_step
+        .config
+        .args
+        .ok_or_else(|| CargoMakeError::InvalidConfig("missing fork proxy arguments".to_string()))?;
     let jobs = matrix_jobs(
         step.config.jobs,
         thread::available_parallelism().map_or(1, |count| count.get()),
@@ -537,6 +563,7 @@ fn run_parallel_matrix(
             let sender = sender.clone();
             let executable = &executable;
             let path = &file.0;
+            let fork_arguments = &fork_arguments;
             let failed = Arc::clone(&failed);
             scope.spawn(move || {
                 while let Ok(index) = work_receiver.recv() {
@@ -549,6 +576,7 @@ fn run_parallel_matrix(
                                 Command::new(executable)
                                     .arg("--cargo-make-internal-matrix")
                                     .arg(path)
+                                    .args(fork_arguments)
                                     .envs(
                                         combinations[index].iter().map(|(key, value)| (key, value)),
                                     )

@@ -171,7 +171,7 @@ pub fn run_cli(command_name: String, sub_command: bool) -> Result<CliArgs, Cargo
         let path = arguments.next().ok_or_else(|| {
             CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
         })?;
-        match runner::run_matrix_child(std::path::Path::new(&path)) {
+        match runner::run_matrix_child(std::path::Path::new(&path), arguments.collect()) {
             Err(CargoMakeError::ExitCodeError(code)) if (1..=255).contains(&code) => {
                 eprintln!("Error while executing command, exit code: {}", code);
                 std::process::exit(code);
