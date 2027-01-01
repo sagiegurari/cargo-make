@@ -163,6 +163,18 @@ pub fn run(
     Ok(())
 }
 
+// Deserializing the flow configuration in a matrix child needs more stack
+// than the 1 MiB Windows provides to the main thread.
+fn run_on_matrix_stack(
+    run: impl FnOnce() -> Result<(), CargoMakeError> + Send + 'static,
+) -> Result<(), CargoMakeError> {
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(run)?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
 /// Handles the command line arguments and executes the runner.
 pub fn run_cli(command_name: String, sub_command: bool) -> Result<CliArgs, CargoMakeError> {
     let mut arguments = std::env::args_os();
@@ -172,10 +184,12 @@ pub fn run_cli(command_name: String, sub_command: bool) -> Result<CliArgs, Cargo
             let path = arguments.next().ok_or_else(|| {
                 CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
             })?;
-            Some(runner::run_matrix_child(std::path::Path::new(&path)))
+            Some(run_on_matrix_stack(move || {
+                runner::run_matrix_child(std::path::Path::new(&path))
+            }))
         }
         Some(value) if value == std::ffi::OsStr::new("--cargo-make-internal-matrix-body") => {
-            Some(runner::run_matrix_body())
+            Some(run_on_matrix_stack(runner::run_matrix_body))
         }
         _ => None,
     };

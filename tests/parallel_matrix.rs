@@ -69,7 +69,11 @@ fn matrix_worker() {
         }
         "held" => {
             assert_eq!(std::env::var("TASK_ONLY").unwrap(), value);
-            assert_eq!(std::env::current_dir().unwrap(), directory.join("sub"));
+            // macOS temp directories are symlinked
+            assert_eq!(
+                std::env::current_dir().unwrap().canonicalize().unwrap(),
+                directory.join("sub").canonicalize().unwrap()
+            );
             wait_for(&directory.join("release"));
         }
         "parent" => {
@@ -238,6 +242,7 @@ skip_git_env_info = true
 skip_rust_env_info = true
 [tasks.dep]
 workspace = false
+script_runner = "@duckscript"
 script = ['echo MATRIX-DEPENDENCY']
 [tasks.matrix]
 workspace = false
@@ -275,6 +280,7 @@ skip_git_env_info = true
 skip_rust_env_info = true
 [tasks.inner]
 workspace = false
+script_runner = "@duckscript"
 script = ['echo "INNER-${CARGO_MAKE_MATRIX_AXIS}"']
 [tasks.matrix]
 workspace = false
@@ -351,6 +357,7 @@ skip_git_env_info = true
 skip_rust_env_info = true
 [tasks.dep]
 workspace = false
+script_runner = "@duckscript"
 script = ['echo DEPENDENCY']
 [tasks.matrix]
 workspace = false
@@ -358,10 +365,12 @@ dependencies = ["dep"]
 matrix = { axis = ["a", "b"] }
 jobs = 1
 env = { TASK_ONLY = "${CARGO_MAKE_MATRIX_AXIS}" }
+script_runner = "@duckscript"
 script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
 [tasks.verify]
 workspace = false
 dependencies = ["matrix"]
+script_runner = "@duckscript"
 script = ['echo "RESTORED-${CARGO_MAKE_MATRIX_AXIS}-${TASK_ONLY}"']
 "#;
     let output = run_makefile(directory.path(), makefile, "verify");
@@ -385,6 +394,7 @@ fn explicit_stdout_logs_are_preserved() {
 workspace = false
 matrix = { axis = ["a", "b"] }
 parallel = true
+script_runner = "@duckscript"
 script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
 "#,
     )
