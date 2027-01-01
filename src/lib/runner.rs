@@ -167,14 +167,33 @@ fn run_forked_task(
     flow_state: Rc<RefCell<FlowState>>,
     cleanup_task: &Option<String>,
 ) -> Result<(), CargoMakeError> {
-    // run task as a sub process
     let step = create_fork_step(flow_info);
+    let options = RunTaskOptions {
+        plugins_enabled: true,
+        command_override: None,
+    };
+    run_forked_step(flow_info, flow_state, cleanup_task, &step, &options)
+}
 
+fn run_forked_step(
+    flow_info: &FlowInfo,
+    flow_state: Rc<RefCell<FlowState>>,
+    cleanup_task: &Option<String>,
+    step: &Step,
+    options: &RunTaskOptions,
+) -> Result<(), CargoMakeError> {
     match cleanup_task {
         Some(cleanup_task_name) => {
             // run the forked task (forked tasks only run a command + args)
-            let exit_code =
-                command::run_command(&step.config.command.unwrap(), &step.config.args, false)?;
+            let command_string =
+                step.config.command.as_deref().ok_or_else(|| {
+                    CargoMakeError::InvalidConfig("missing fork command".to_string())
+                })?;
+            let program = options
+                .command_override
+                .as_deref()
+                .unwrap_or_else(|| std::ffi::OsStr::new(command_string));
+            let exit_code = command::run_command_for_program(program, &step.config.args, false)?;
 
             if exit_code != 0 {
                 run_cleanup_task(flow_info, flow_state, cleanup_task_name)?;
@@ -183,7 +202,7 @@ fn run_forked_task(
                 Ok(())
             }
         }
-        None => run_task(flow_info, flow_state, &step),
+        None => run_task_with_options(flow_info, flow_state, step, options),
     }
 }
 
@@ -390,14 +409,17 @@ struct MatrixChild {
     allow_private: bool,
     skip_init_end_tasks: bool,
     skip_tasks_pattern: Option<String>,
-    cli_argument_count: Option<usize>,
+    cli_arguments: Option<Vec<String>>,
     flow_state: FlowState,
     plugins_enabled: bool,
     step: Step,
+    previous_child_config: Option<std::ffi::OsString>,
     log_level: String,
     log_output: String,
     color: bool,
 }
+
+const MATRIX_CHILD_CONFIG_ENV: &str = "CARGO_MAKE_INTERNAL_MATRIX_CONFIG";
 
 struct MatrixChildFile(PathBuf);
 
@@ -437,62 +459,80 @@ fn matrix_child_file(child: &MatrixChild) -> Result<MatrixChildFile, CargoMakeEr
     }
 }
 
-pub(crate) fn run_matrix_child(
-    path: &std::path::Path,
-    proxy_arguments: Vec<std::ffi::OsString>,
-) -> Result<(), CargoMakeError> {
+fn read_matrix_child(path: &std::path::Path) -> Result<MatrixChild, CargoMakeError> {
     let file = std::fs::File::open(path)?;
-    let child: MatrixChild = serde_json::from_reader(file)
-        .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))?;
+    serde_json::from_reader(file)
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))
+}
+
+fn matrix_child_flow(child: &MatrixChild) -> Result<FlowInfo, CargoMakeError> {
     let output = logger::LogOutput::parse(&child.log_output).ok_or_else(|| {
         CargoMakeError::InvalidConfig("invalid matrix child log output".to_string())
     })?;
     logger::init(&logger::LoggerOptions {
         name: "cargo-make".to_string(),
-        level: child.log_level,
+        level: child.log_level.clone(),
         color: child.color,
         output,
     });
     let skip_tasks_pattern = child
         .skip_tasks_pattern
-        .map(|pattern| Regex::new(&pattern))
+        .as_ref()
+        .map(|pattern| Regex::new(pattern))
         .transpose()
         .map_err(|error| CargoMakeError::InvalidConfig(error.to_string()))?;
-    let cli_arguments = child
-        .cli_argument_count
-        .map(|count| {
-            let start = proxy_arguments.len().checked_sub(count).ok_or_else(|| {
-                CargoMakeError::InvalidConfig("missing matrix child arguments".to_string())
-            })?;
-            proxy_arguments[start..]
-                .iter()
-                .map(|argument| {
-                    argument.to_str().map(str::to_owned).ok_or_else(|| {
-                        CargoMakeError::InvalidConfig(
-                            "invalid matrix child argument encoding".to_string(),
-                        )
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()
-        })
-        .transpose()?;
-    let flow_info = FlowInfo {
-        config: child.config,
-        task: child.task,
-        env_info: child.env_info,
+    Ok(FlowInfo {
+        config: child.config.clone(),
+        task: child.task.clone(),
+        env_info: child.env_info.clone(),
         disable_workspace: child.disable_workspace,
         disable_on_error: child.disable_on_error,
         allow_private: child.allow_private,
         skip_init_end_tasks: child.skip_init_end_tasks,
         skip_tasks_pattern,
-        cli_arguments,
-    };
+        cli_arguments: child.cli_arguments.clone(),
+    })
+}
+
+pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeError> {
+    let child = read_matrix_child(path)?;
+    let flow_info = matrix_child_flow(&child)?;
+    let mut fork_step = create_fork_step(&flow_info);
+    let args =
+        fork_step.config.args.as_mut().ok_or_else(|| {
+            CargoMakeError::InvalidConfig("missing fork proxy arguments".to_string())
+        })?;
+    args.insert(0, "--cargo-make-internal-matrix-body".to_string());
+    std::env::set_var(MATRIX_CHILD_CONFIG_ENV, path);
+    run_forked_step(
+        &flow_info,
+        Rc::new(RefCell::new(FlowState::new())),
+        &None,
+        &fork_step,
+        &RunTaskOptions {
+            plugins_enabled: false,
+            command_override: Some(std::env::current_exe()?.into_os_string()),
+        },
+    )
+}
+
+pub(crate) fn run_matrix_body() -> Result<(), CargoMakeError> {
+    let path = std::env::var_os(MATRIX_CHILD_CONFIG_ENV).ok_or_else(|| {
+        CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
+    })?;
+    let child = read_matrix_child(std::path::Path::new(&path))?;
+    match &child.previous_child_config {
+        Some(value) => std::env::set_var(MATRIX_CHILD_CONFIG_ENV, value),
+        None => std::env::remove_var(MATRIX_CHILD_CONFIG_ENV),
+    }
+    let flow_info = matrix_child_flow(&child)?;
     run_task_with_options(
         &flow_info,
         Rc::new(RefCell::new(child.flow_state)),
         &child.step,
         &RunTaskOptions {
             plugins_enabled: child.plugins_enabled,
+            command_override: None,
         },
     )
 }
@@ -524,21 +564,17 @@ fn run_parallel_matrix(
             .skip_tasks_pattern
             .as_ref()
             .map(ToString::to_string),
-        cli_argument_count: flow_info.cli_arguments.as_ref().map(Vec::len),
+        cli_arguments: flow_info.cli_arguments.clone(),
         flow_state: flow_state.clone(),
         plugins_enabled: options.plugins_enabled,
         step: child_step,
+        previous_child_config: std::env::var_os(MATRIX_CHILD_CONFIG_ENV),
         log_level: logger::get_log_level(),
         log_output: logger::get_log_output().name().to_string(),
         color: !envmnt::is("CARGO_MAKE_DISABLE_COLOR"),
     };
     let file = matrix_child_file(&child)?;
     let executable = std::env::current_exe()?;
-    let fork_step = create_fork_step(flow_info);
-    let fork_arguments = fork_step
-        .config
-        .args
-        .ok_or_else(|| CargoMakeError::InvalidConfig("missing fork proxy arguments".to_string()))?;
     let jobs = matrix_jobs(
         step.config.jobs,
         thread::available_parallelism().map_or(1, |count| count.get()),
@@ -563,7 +599,6 @@ fn run_parallel_matrix(
             let sender = sender.clone();
             let executable = &executable;
             let path = &file.0;
-            let fork_arguments = &fork_arguments;
             let failed = Arc::clone(&failed);
             scope.spawn(move || {
                 while let Ok(index) = work_receiver.recv() {
@@ -576,7 +611,6 @@ fn run_parallel_matrix(
                                 Command::new(executable)
                                     .arg("--cargo-make-internal-matrix")
                                     .arg(path)
-                                    .args(fork_arguments)
                                     .envs(
                                         combinations[index].iter().map(|(key, value)| (key, value)),
                                     )
@@ -670,6 +704,7 @@ pub(crate) fn run_task(
 ) -> Result<(), CargoMakeError> {
     let options = RunTaskOptions {
         plugins_enabled: true,
+        command_override: None,
     };
 
     run_task_with_options(flow_info, flow_state, step, &options)
@@ -870,7 +905,7 @@ fn run_task_with_options_inner(
 
                             // run command
                             if !script_runner_done {
-                                command::run(&updated_step)?;
+                                command::run(&updated_step, options.command_override.as_deref())?;
                             };
                             Ok(true)
                         })?;

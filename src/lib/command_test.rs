@@ -89,7 +89,7 @@ fn run_no_command() {
         config: task,
     };
 
-    run(&step).unwrap();
+    run(&step, None).unwrap();
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn run_command() {
         config: task,
     };
 
-    run(&step).unwrap();
+    run(&step, None).unwrap();
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn run_command_for_toolchain() {
             config: task,
         };
 
-        run(&step).unwrap();
+        run(&step, None).unwrap();
     }
 }
 
@@ -181,7 +181,7 @@ fn run_command_error() {
         config: task,
     };
 
-    run(&step).unwrap();
+    run(&step, None).unwrap();
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn run_command_error_ignore_errors() {
         config: task,
     };
 
-    run(&step).unwrap();
+    run(&step, None).unwrap();
 }
 
 #[test]

@@ -199,13 +199,21 @@ pub(crate) fn run_command_get_output(
     args: &Option<Vec<String>>,
     capture_output: bool,
 ) -> io::Result<Output> {
+    run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, capture_output)
+}
+
+fn run_command_get_output_for_program(
+    program: &std::ffi::OsStr,
+    args: &Option<Vec<String>>,
+    capture_output: bool,
+) -> io::Result<Output> {
     let ctrl_c_handling = UnstableFeature::CtrlCHandling.is_env_set();
     let silent = is_silent();
     let capture_assign = output_capture_active();
     let capture_output = capture_output || capture_assign;
 
-    debug!("Execute Command: {}", command_string);
-    let mut command = Command::new(command_string);
+    debug!("Execute Command: {}", program.to_string_lossy());
+    let mut command = Command::new(program);
 
     match *args {
         Some(ref args_vec) => {
@@ -306,8 +314,15 @@ pub(crate) fn run_command(
     args: &Option<Vec<String>>,
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
-    let output = run_command_get_output(command_string, args, false);
+    run_command_for_program(std::ffi::OsStr::new(command_string), args, validate)
+}
 
+pub(crate) fn run_command_for_program(
+    program: &std::ffi::OsStr,
+    args: &Option<Vec<String>>,
+    validate: bool,
+) -> Result<i32, CargoMakeError> {
+    let output = run_command_get_output_for_program(program, args, false);
     let exit_code = get_exit_code_from_output(&output, !validate);
 
     if validate {
@@ -340,7 +355,10 @@ pub(crate) fn run_command_get_output_string(
 }
 
 /// Runs the given task command.
-pub(crate) fn run(step: &Step) -> Result<(), CargoMakeError> {
+pub(crate) fn run(
+    step: &Step,
+    command_override: Option<&std::ffi::OsStr>,
+) -> Result<(), CargoMakeError> {
     let validate = !step.config.should_ignore_errors();
 
     match step.config.command {
@@ -355,7 +373,14 @@ pub(crate) fn run(step: &Step) -> Result<(), CargoMakeError> {
                 },
             };
 
-            run_command(&command_spec.command, &command_spec.args, validate)?;
+            match command_override {
+                Some(program) => {
+                    run_command_for_program(program, &command_spec.args, validate)?;
+                }
+                None => {
+                    run_command(&command_spec.command, &command_spec.args, validate)?;
+                }
+            }
         }
         None => debug!("No command defined."),
     };

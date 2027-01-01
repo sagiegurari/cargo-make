@@ -238,6 +238,7 @@ impl Default for CliArgs {
 #[derive(Debug)]
 pub(crate) struct RunTaskOptions {
     pub(crate) plugins_enabled: bool,
+    pub(crate) command_override: Option<std::ffi::OsString>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]

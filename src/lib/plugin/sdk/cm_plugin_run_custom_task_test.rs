@@ -71,6 +71,7 @@ fn run_valid() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 
@@ -139,6 +140,7 @@ fn run_boolean_fields() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 

@@ -307,6 +307,7 @@ parallel = true
 script = '''
 #!@duckscript
 echo "ARG-${1}-${2}"
+echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
 '''
 "#,
     )
@@ -317,19 +318,28 @@ echo "ARG-${1}-${2}"
             "make",
             "--disable-check-for-updates",
             "--no-color",
+            "--loglevel",
+            "verbose",
+            "--log-output",
+            "stderr",
             "matrix-args",
             "one",
             "two words",
         ])
+        .env("CARGO_MAKE_INTERNAL_MATRIX_CONFIG", "original")
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        output.status.success(),
-        "{stdout}\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
     assert_eq!(stdout.matches("ARG-one-two words").count(), 2, "{stdout}");
+    assert_eq!(stdout.matches("STATE-original").count(), 2, "{stdout}");
+    assert!(
+        stderr.contains("Running Task: cargo_make_run_fork")
+            && stderr.contains("Execute Command:")
+            && stderr.contains("--cargo-make-internal-matrix-body"),
+        "{stderr}"
+    );
 }
 
 #[test]

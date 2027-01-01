@@ -185,6 +185,7 @@ fn run_task_with_plugin_disabled() {
         },
         &RunTaskOptions {
             plugins_enabled: false,
+            command_override: None,
         },
     );
 
@@ -212,6 +213,7 @@ fn run_task_with_no_plugin_config() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 
@@ -251,6 +253,7 @@ fn run_task_no_plugin_value() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 
@@ -292,6 +295,7 @@ fn run_task_with_plugin_not_found() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 }
@@ -332,6 +336,7 @@ fn run_task_invoked_with_error() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 }
@@ -539,6 +544,7 @@ fn run_task_invoked_valid() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 
@@ -565,6 +571,7 @@ fn run_task_invoked_valid() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 
@@ -612,6 +619,7 @@ fn run_task_invoked_with_forced_plugin() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
+            command_override: None,
         },
     );
 

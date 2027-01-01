@@ -167,11 +167,20 @@ pub fn run(
 pub fn run_cli(command_name: String, sub_command: bool) -> Result<CliArgs, CargoMakeError> {
     let mut arguments = std::env::args_os();
     arguments.next();
-    if arguments.next().as_deref() == Some(std::ffi::OsStr::new("--cargo-make-internal-matrix")) {
-        let path = arguments.next().ok_or_else(|| {
-            CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
-        })?;
-        match runner::run_matrix_child(std::path::Path::new(&path), arguments.collect()) {
+    let internal_result = match arguments.next().as_deref() {
+        Some(value) if value == std::ffi::OsStr::new("--cargo-make-internal-matrix") => {
+            let path = arguments.next().ok_or_else(|| {
+                CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
+            })?;
+            Some(runner::run_matrix_child(std::path::Path::new(&path)))
+        }
+        Some(value) if value == std::ffi::OsStr::new("--cargo-make-internal-matrix-body") => {
+            Some(runner::run_matrix_body())
+        }
+        _ => None,
+    };
+    if let Some(result) = internal_result {
+        match result {
             Err(CargoMakeError::ExitCodeError(code)) if (1..=255).contains(&code) => {
                 eprintln!("Error while executing command, exit code: {}", code);
                 std::process::exit(code);
