@@ -1,5 +1,10 @@
 ## CHANGELOG
 
+### v0.40.0 (2026-12-31)
+
+* **Breaking:** cargo-make log output now defaults to stderr instead of stdout, so task/script stdout can be piped/captured cleanly. Restore the legacy stdout behavior via `--log-output stdout`, `CARGO_MAKE_LOG_OUTPUT=stdout`, `log_output = "stdout"` in the makefile `[config]` section or in the global configuration file. (#1229, #901, #1069)
+* Maintenance: Align the `--log-output` description in the documented CLI help.
+
 ### v0.39.0 (2026-12-31)
 
 * Enhancement: Added global before_each_task/after_each_task hooks wrapping each public task, with CARGO_MAKE_HOOK_CALLER env var and per task override/disable #1268
