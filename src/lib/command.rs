@@ -199,13 +199,27 @@ pub(crate) fn run_command_get_output(
     args: &Option<Vec<String>>,
     capture_output: bool,
 ) -> io::Result<Output> {
-    run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, capture_output)
+    run_command_get_output_for_program(
+        std::ffi::OsStr::new(command_string),
+        args,
+        capture_output,
+        &[],
+    )
+}
+
+pub(crate) fn run_command_get_output_with_env(
+    command_string: &str,
+    args: &Option<Vec<String>>,
+    env: &[(String, String)],
+) -> io::Result<Output> {
+    run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, true, env)
 }
 
 fn run_command_get_output_for_program(
     program: &std::ffi::OsStr,
     args: &Option<Vec<String>>,
     capture_output: bool,
+    env: &[(String, String)],
 ) -> io::Result<Output> {
     let ctrl_c_handling = UnstableFeature::CtrlCHandling.is_env_set();
     let silent = is_silent();
@@ -222,9 +236,14 @@ fn run_command_get_output_for_program(
         None => debug!("No command args defined."),
     };
 
+    command.envs(env.iter().map(|(key, value)| (key, value)));
     command.stdin(Stdio::inherit());
 
-    if silent && !capture_assign && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT") {
+    if silent
+        && !capture_assign
+        && !capture_output
+        && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT")
+    {
         command.stdout(Stdio::null()).stderr(Stdio::null());
     } else if ctrl_c_handling {
         if capture_output {
@@ -314,15 +333,8 @@ pub(crate) fn run_command(
     args: &Option<Vec<String>>,
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
-    run_command_for_program(std::ffi::OsStr::new(command_string), args, validate)
-}
-
-pub(crate) fn run_command_for_program(
-    program: &std::ffi::OsStr,
-    args: &Option<Vec<String>>,
-    validate: bool,
-) -> Result<i32, CargoMakeError> {
-    let output = run_command_get_output_for_program(program, args, false);
+    let output =
+        run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, false, &[]);
     let exit_code = get_exit_code_from_output(&output, !validate);
 
     if validate {
@@ -355,10 +367,7 @@ pub(crate) fn run_command_get_output_string(
 }
 
 /// Runs the given task command.
-pub(crate) fn run(
-    step: &Step,
-    command_override: Option<&std::ffi::OsStr>,
-) -> Result<(), CargoMakeError> {
+pub(crate) fn run(step: &Step) -> Result<(), CargoMakeError> {
     let validate = !step.config.should_ignore_errors();
 
     match step.config.command {
@@ -373,14 +382,7 @@ pub(crate) fn run(
                 },
             };
 
-            match command_override {
-                Some(program) => {
-                    run_command_for_program(program, &command_spec.args, validate)?;
-                }
-                None => {
-                    run_command(&command_spec.command, &command_spec.args, validate)?;
-                }
-            }
+            run_command(&command_spec.command, &command_spec.args, validate)?;
         }
         None => debug!("No command defined."),
     };

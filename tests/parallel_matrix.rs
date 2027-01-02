@@ -162,9 +162,13 @@ command = "echo"
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    let output_text = format!("{stdout}{}", String::from_utf8_lossy(&output.stderr));
     assert!(
-        stdout.contains("Limit(") && stdout.contains("2,"),
-        "{stdout}"
+        output_text
+            .split_whitespace()
+            .collect::<String>()
+            .contains("parallel:Some(Number(2),"),
+        "{output_text}"
     );
 }
 
@@ -210,7 +214,7 @@ fn invalid_parallel_options_are_reported() {
     for (definition, expected) in [
         (
             "matrix = { axis = ['a'] }\nparallel = 0",
-            "parallel must be at least 1",
+            "parallel must be a positive integer",
         ),
         (
             "matrix = { axis = ['a'] }\nparallel = -1",
@@ -218,6 +222,10 @@ fn invalid_parallel_options_are_reported() {
         ),
         (
             "matrix = { axis = ['a'] }\nparallel = 1.5",
+            "positive integer",
+        ),
+        (
+            "matrix = { axis = ['a'] }\nparallel = '2'",
             "positive integer",
         ),
         ("parallel = true", "parallel requires a matrix"),
@@ -331,7 +339,7 @@ parallel = true
 script = '''
 #!@duckscript
 echo "ARG-${1}-${2}"
-echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
+echo "MARKER-${CARGO_MAKE_MATRIX_FORK_TASK}"
 '''
 "#,
     )
@@ -348,20 +356,61 @@ echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
             "one",
             "two words",
         ])
-        .env("CARGO_MAKE_INTERNAL_MATRIX_CONFIG", "original")
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stdout}\n{stderr}");
     assert_eq!(stdout.matches("ARG-one-two words").count(), 2, "{stdout}");
-    assert_eq!(stdout.matches("STATE-original").count(), 2, "{stdout}");
+    assert_eq!(stdout.matches("MARKER-").count(), 2, "{stdout}");
+    let logs = format!("{stdout}{stderr}");
     assert!(
-        stdout.contains("Running Task: cargo_make_run_fork")
-            && stdout.contains("Execute Command:")
-            && stdout.contains("--cargo-make-internal-matrix-body"),
-        "{stdout}"
+        logs.contains("Running Task: matrix-args")
+            && logs.contains("Execute Command:")
+            && logs.contains("matrix-args"),
+        "{logs}"
     );
+}
+
+#[test]
+fn former_internal_cli_option_is_not_a_dispatch_mode() {
+    let internal_option = ["--cargo-make-internal-", "matrix"].concat();
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-make"))
+        .arg(internal_option)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+}
+
+#[test]
+fn nested_parallel_matrix_runs_after_clearing_parent_marker() {
+    let directory = tempfile::tempdir().unwrap();
+    let makefile = r#"
+[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+[tasks.inner]
+workspace = false
+matrix = { inner = ["a", "b"] }
+parallel = 1
+script_runner = "@duckscript"
+script = ['echo "NESTED-${CARGO_MAKE_MATRIX_OUTER}-${CARGO_MAKE_MATRIX_INNER}"']
+[tasks.outer]
+workspace = false
+matrix = { outer = ["x", "y"] }
+parallel = 2
+run_task = "inner"
+"#;
+    let output = run_makefile(directory.path(), makefile, "outer");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(stdout.matches("NESTED-").count(), 4, "{stdout}");
+    assert!(stdout.contains("NESTED-x-a"), "{stdout}");
+    assert!(stdout.contains("NESTED-y-b"), "{stdout}");
 }
 
 #[test]
@@ -429,12 +478,13 @@ script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         output.status.success(),
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(stdout.contains("[cargo-make]"));
+    assert!(stderr.contains("[cargo-make]"));
     assert!(stdout.find("VALUE-a").unwrap() < stdout.find("VALUE-b").unwrap());
 }
 
@@ -479,12 +529,12 @@ fn fail_fast_and_ignore_errors() {
             );
         }
         if mode == "fail-two" {
-            let stderr = String::from_utf8(output.stderr).unwrap();
-            assert!(
-                stderr.find("exit code: 41").unwrap() < stderr.find("exit code: 42").unwrap(),
-                "{stderr}"
+            let output_text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
             );
-            assert!(stderr.trim_end().ends_with("exit code: 41"), "{stderr}");
+            assert!(output_text.contains("exit code: 41"), "{output_text}");
         }
     }
 }

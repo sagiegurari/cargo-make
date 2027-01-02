@@ -191,46 +191,8 @@ pub fn run(
     Ok(())
 }
 
-// Deserializing the flow configuration in a matrix child needs more stack
-// than the 1 MiB Windows provides to the main thread.
-fn run_on_matrix_stack(
-    run: impl FnOnce() -> Result<(), CargoMakeError> + Send + 'static,
-) -> Result<(), CargoMakeError> {
-    std::thread::Builder::new()
-        .stack_size(8 * 1024 * 1024)
-        .spawn(run)?
-        .join()
-        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-}
-
 /// Handles the command line arguments and executes the runner.
 pub fn run_cli(command_name: String, sub_command: bool) -> Result<CliArgs, CargoMakeError> {
-    let mut arguments = std::env::args_os();
-    arguments.next();
-    let internal_result = match arguments.next().as_deref() {
-        Some(value) if value == std::ffi::OsStr::new("--cargo-make-internal-matrix") => {
-            let path = arguments.next().ok_or_else(|| {
-                CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
-            })?;
-            Some(run_on_matrix_stack(move || {
-                runner::run_matrix_child(std::path::Path::new(&path))
-            }))
-        }
-        Some(value) if value == std::ffi::OsStr::new("--cargo-make-internal-matrix-body") => {
-            Some(run_on_matrix_stack(runner::run_matrix_body))
-        }
-        _ => None,
-    };
-    if let Some(result) = internal_result {
-        match result {
-            Err(CargoMakeError::ExitCodeError(code)) if (1..=255).contains(&code) => {
-                eprintln!("Error while executing command, exit code: {}", code);
-                std::process::exit(code);
-            }
-            result => result?,
-        }
-        return Ok(CliArgs::default());
-    }
     let global_config = config::load()?;
 
     let cli_args = cli_parser::parse(&global_config, &command_name, sub_command)?;

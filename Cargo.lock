@@ -259,8 +259,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc12a2c0c3c4eaf49efabb476fcd0ebf7c3183627cddfafb7cd7a1edf93f5bc"
 dependencies = [
  "envmnt",
- "serde",
- "serde_derive",
 ]
 
 [[package]]
@@ -704,9 +702,6 @@ name = "git_info"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9525474359e360de19580a77590f3491c94d57b1ef2b8bd468877a83cbc7f4cb"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "glob"
@@ -1436,9 +1431,6 @@ name = "rust_info"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "99a6143e57e2d16a1dc652aa61664e8a1044d88e4b62470bde0a759800895c8d"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "rustix"

@@ -89,78 +89,6 @@ where
     Ok(value.map(|value| value.0))
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-#[serde(untagged)]
-/// Parallel matrix execution mode and optional concurrency limit.
-pub enum MatrixParallel {
-    /// Use the boolean value to enable or disable parallel execution.
-    Boolean(bool),
-    /// Enable parallel execution with this concurrency limit.
-    Limit(usize),
-}
-
-impl<'de> serde::de::Deserialize<'de> for MatrixParallel {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::de::Deserializer<'de>,
-    {
-        struct MatrixParallelVisitor;
-        impl<'de> serde::de::Visitor<'de> for MatrixParallelVisitor {
-            type Value = MatrixParallel;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("a boolean or a positive integer")
-            }
-
-            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
-                Ok(MatrixParallel::Boolean(value))
-            }
-
-            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                usize::try_from(value)
-                    .map(MatrixParallel::Limit)
-                    .map_err(|_| E::custom("parallel must be a boolean or a positive integer"))
-            }
-
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                usize::try_from(value)
-                    .map(MatrixParallel::Limit)
-                    .map_err(|_| E::custom("parallel must be a boolean or a positive integer"))
-            }
-
-            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                match value {
-                    "true" => Ok(MatrixParallel::Boolean(true)),
-                    "false" => Ok(MatrixParallel::Boolean(false)),
-                    _ => value
-                        .parse::<usize>()
-                        .map(MatrixParallel::Limit)
-                        .map_err(|_| E::custom("parallel must be a boolean or a positive integer")),
-                }
-            }
-        }
-        deserializer.deserialize_any(MatrixParallelVisitor)
-    }
-}
-
-fn deserialize_optional_matrix_parallel<'de, D>(
-    deserializer: D,
-) -> Result<Option<MatrixParallel>, D::Error>
-where
-    D: serde::de::Deserializer<'de>,
-{
-    serde::de::Deserialize::deserialize(deserializer)
-}
-
 fn get_namespaced_task_name(namespace: &str, task: &str) -> String {
     let mut namespaced_task = String::new();
 
@@ -313,7 +241,6 @@ impl Default for CliArgs {
 #[derive(Debug)]
 pub(crate) struct RunTaskOptions {
     pub(crate) plugins_enabled: bool,
-    pub(crate) command_override: Option<std::ffi::OsString>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
@@ -426,7 +353,7 @@ pub enum CrateDependency {
     Info(CrateDependencyInfo),
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Deserialize, Debug, Clone, Default)]
 /// Holds crate information loaded from the Cargo.toml file.
 pub struct CrateInfo {
     /// package info
@@ -444,7 +371,7 @@ impl CrateInfo {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Debug, Clone)]
 /// Holds env information
 pub struct EnvInfo {
     /// Rust info
@@ -480,7 +407,7 @@ pub struct FlowInfo {
     pub cli_arguments: Option<Vec<String>>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Debug, Clone, Default)]
 /// Holds mutable flow state
 pub struct FlowState {
     /// timing info for summary
@@ -1283,8 +1210,7 @@ pub struct Task {
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
-    #[serde(default, deserialize_with = "deserialize_optional_matrix_parallel")]
-    pub parallel: Option<MatrixParallel>,
+    pub parallel: Option<serde_json::Value>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1786,7 +1712,7 @@ impl Task {
         }
 
         if task.parallel.is_some() {
-            self.parallel = task.parallel;
+            self.parallel = task.parallel.clone();
         } else if override_values {
             self.parallel = None;
         }
@@ -2008,7 +1934,7 @@ impl Task {
                     env: override_task.env.clone(),
                     assign: override_task.assign.clone(),
                     matrix: override_task.matrix.clone(),
-                    parallel: override_task.parallel,
+                    parallel: override_task.parallel.clone(),
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2213,8 +2139,7 @@ pub struct PlatformOverrideTask {
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
     /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
-    #[serde(default, deserialize_with = "deserialize_optional_matrix_parallel")]
-    pub parallel: Option<MatrixParallel>,
+    pub parallel: Option<serde_json::Value>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2297,7 +2222,7 @@ impl PlatformOverrideTask {
             }
 
             if self.parallel.is_none() {
-                self.parallel = task.parallel;
+                self.parallel = task.parallel.clone();
             }
 
             if self.condition.is_none() && task.condition.is_some() {
@@ -2846,7 +2771,7 @@ impl ExternalConfig {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug)]
 /// Execution plan step to execute
 pub struct Step {
     /// The task name

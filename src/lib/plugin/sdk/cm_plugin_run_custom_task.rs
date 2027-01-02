@@ -45,7 +45,6 @@ impl Command for CommandImpl {
 
             let options = RunTaskOptions {
                 plugins_enabled: false,
-                command_override: None,
             };
 
             if let Err(e) = runner::run_task_with_options(

@@ -3000,19 +3000,27 @@ fn expand_matrix_rejects_empty_axis_and_invalid_key() {
 #[test]
 fn matrix_parallel_concurrency_respects_available_and_cap() {
     assert_eq!(
-        parallel_matrix_concurrency(MatrixParallel::Boolean(true), 0, 5),
-        1
+        parallel_matrix_concurrency(Some(&serde_json::json!(true)), 0, 5).unwrap(),
+        Some(1)
     );
     assert_eq!(
-        parallel_matrix_concurrency(MatrixParallel::Boolean(true), 8, 3),
-        3
+        parallel_matrix_concurrency(Some(&serde_json::json!(true)), 8, 3).unwrap(),
+        Some(3)
     );
     assert_eq!(
-        parallel_matrix_concurrency(MatrixParallel::Limit(2), 8, 5),
-        2
+        parallel_matrix_concurrency(Some(&serde_json::json!(2)), 8, 5).unwrap(),
+        Some(2)
     );
     assert_eq!(
-        parallel_matrix_concurrency(MatrixParallel::Limit(9), 1, 3),
-        3
+        parallel_matrix_concurrency(Some(&serde_json::json!(9)), 1, 3).unwrap(),
+        Some(3)
+    );
+    assert_eq!(
+        parallel_matrix_concurrency(Some(&serde_json::json!(false)), 8, 3).unwrap(),
+        None
+    );
+    assert_eq!(
+        parallel_matrix_concurrency(Some(&serde_json::json!(0)), 8, 3).is_err(),
+        true
     );
 }

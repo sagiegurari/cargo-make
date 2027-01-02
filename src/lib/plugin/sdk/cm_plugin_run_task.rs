@@ -32,7 +32,6 @@ impl Command for CommandImpl {
     fn run(&self, _context: CommandInvocationContext) -> CommandResult {
         let options = RunTaskOptions {
             plugins_enabled: false,
-            command_override: None,
         };
 
         if let Err(e) = runner::run_task_with_options(

@@ -11,17 +11,17 @@ parallel = 3
     .unwrap();
     let serialized = serde_json::to_string(&task).unwrap();
     let round_trip: Task = serde_json::from_str(&serialized).unwrap();
-    assert_eq!(round_trip.parallel, Some(MatrixParallel::Limit(3)));
+    assert_eq!(round_trip.parallel, Some(serde_json::json!(3)));
     assert_eq!(round_trip.matrix, task.matrix);
 
-    let mut platform: PlatformOverrideTask = toml::from_str("parallel = '2'").unwrap();
+    let mut platform: PlatformOverrideTask = toml::from_str("parallel = 2").unwrap();
     platform.extend(&mut task);
     assert_eq!(platform.matrix, task.matrix);
-    assert_eq!(platform.parallel, Some(MatrixParallel::Limit(2)));
+    assert_eq!(platform.parallel, Some(serde_json::json!(2)));
 
-    let mut extension: Task = toml::from_str("parallel = 'false'").unwrap();
+    let mut extension: Task = toml::from_str("parallel = false").unwrap();
     extension.extend(&task);
-    assert_eq!(extension.parallel, Some(MatrixParallel::Limit(3)));
+    assert_eq!(extension.parallel, Some(serde_json::json!(3)));
 }
 
 fn get_script_as_vec(script: Option<ScriptValue>) -> Vec<String> {

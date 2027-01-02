@@ -16,10 +16,8 @@ use indexmap::IndexMap;
 use regex::Regex;
 use std::cell::RefCell;
 use std::io::Write;
-use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::Output;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::SystemTime;
@@ -39,8 +37,8 @@ use crate::scriptengine;
 use crate::time_summary;
 use crate::types::{
     CliArgs, Config, DeprecationInfo, EnvInfo, EnvValue, ExecutionPlan, FlowInfo, FlowState,
-    MatrixParallel, MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step,
-    Task, TaskHook, TaskWatchOptions,
+    MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step, Task, TaskHook,
+    TaskWatchOptions,
 };
 
 fn do_in_task_working_directory<F>(step: &Step, mut action: F) -> Result<(), CargoMakeError>
@@ -170,7 +168,6 @@ fn run_forked_task(
     let step = create_fork_step(flow_info);
     let options = RunTaskOptions {
         plugins_enabled: true,
-        command_override: None,
     };
     run_forked_step(flow_info, flow_state, cleanup_task, &step, &options)
 }
@@ -189,11 +186,7 @@ fn run_forked_step(
                 step.config.command.as_deref().ok_or_else(|| {
                     CargoMakeError::InvalidConfig("missing fork command".to_string())
                 })?;
-            let program = options
-                .command_override
-                .as_deref()
-                .unwrap_or_else(|| std::ffi::OsStr::new(command_string));
-            let exit_code = command::run_command_for_program(program, &step.config.args, false)?;
+            let exit_code = command::run_command(command_string, &step.config.args, false)?;
 
             if exit_code != 0 {
                 run_cleanup_task(flow_info, flow_state, cleanup_task_name)?;
@@ -399,198 +392,49 @@ fn expand_matrix(
     Ok(combinations)
 }
 
-#[derive(Serialize, Deserialize)]
-struct MatrixChild {
-    config: Config,
-    task: String,
-    env_info: EnvInfo,
-    disable_workspace: bool,
-    disable_on_error: bool,
-    allow_private: bool,
-    skip_init_end_tasks: bool,
-    skip_tasks_pattern: Option<String>,
-    cli_arguments: Option<Vec<String>>,
-    flow_state: FlowState,
-    plugins_enabled: bool,
-    step: Step,
-    previous_child_config: Option<std::ffi::OsString>,
-    log_level: String,
-    color: bool,
-}
-
-const MATRIX_CHILD_CONFIG_ENV: &str = "CARGO_MAKE_INTERNAL_MATRIX_CONFIG";
-
-struct MatrixChildFile(PathBuf);
-
-impl Drop for MatrixChildFile {
-    fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_file(&self.0) {
-            error!("Unable to remove matrix child configuration: {}", error);
-        }
-    }
-}
-
-fn matrix_child_file(child: &MatrixChild) -> Result<MatrixChildFile, CargoMakeError> {
-    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
-    loop {
-        let path = std::env::temp_dir().join(format!(
-            "cargo-make-matrix-{}-{}",
-            std::process::id(),
-            NEXT_ID.fetch_add(1, Ordering::Relaxed)
-        ));
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = match options.open(&path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error.into()),
-        };
-        let guard = MatrixChildFile(path);
-        serde_json::to_writer(&mut file, child)
-            .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))?;
-        file.flush()?;
-        return Ok(guard);
-    }
-}
-
-fn read_matrix_child(path: &std::path::Path) -> Result<MatrixChild, CargoMakeError> {
-    let file = std::fs::File::open(path)?;
-    serde_json::from_reader(file)
-        .map_err(|error| CargoMakeError::InvalidConfig(format!("matrix child: {}", error)))
-}
-
-fn matrix_child_flow(child: &MatrixChild) -> Result<FlowInfo, CargoMakeError> {
-    logger::init(&logger::LoggerOptions {
-        name: "cargo-make".to_string(),
-        level: child.log_level.clone(),
-        color: child.color,
-    });
-    let skip_tasks_pattern = child
-        .skip_tasks_pattern
-        .as_ref()
-        .map(|pattern| Regex::new(pattern))
-        .transpose()
-        .map_err(|error| CargoMakeError::InvalidConfig(error.to_string()))?;
-    Ok(FlowInfo {
-        config: child.config.clone(),
-        task: child.task.clone(),
-        env_info: child.env_info.clone(),
-        disable_workspace: child.disable_workspace,
-        disable_on_error: child.disable_on_error,
-        allow_private: child.allow_private,
-        skip_init_end_tasks: child.skip_init_end_tasks,
-        skip_tasks_pattern,
-        cli_arguments: child.cli_arguments.clone(),
-    })
-}
-
-pub(crate) fn run_matrix_child(path: &std::path::Path) -> Result<(), CargoMakeError> {
-    let child = read_matrix_child(path)?;
-    let flow_info = matrix_child_flow(&child)?;
-    let mut fork_step = create_fork_step(&flow_info);
-    let args =
-        fork_step.config.args.as_mut().ok_or_else(|| {
-            CargoMakeError::InvalidConfig("missing fork proxy arguments".to_string())
-        })?;
-    args.insert(0, "--cargo-make-internal-matrix-body".to_string());
-    std::env::set_var(MATRIX_CHILD_CONFIG_ENV, path);
-    run_forked_step(
-        &flow_info,
-        Rc::new(RefCell::new(FlowState::new())),
-        &None,
-        &fork_step,
-        &RunTaskOptions {
-            plugins_enabled: false,
-            command_override: Some(std::env::current_exe()?.into_os_string()),
-        },
-    )
-}
-
-pub(crate) fn run_matrix_body() -> Result<(), CargoMakeError> {
-    let path = std::env::var_os(MATRIX_CHILD_CONFIG_ENV).ok_or_else(|| {
-        CargoMakeError::InvalidConfig("missing matrix child configuration".to_string())
-    })?;
-    let child = read_matrix_child(std::path::Path::new(&path))?;
-    match &child.previous_child_config {
-        Some(value) => std::env::set_var(MATRIX_CHILD_CONFIG_ENV, value),
-        None => std::env::remove_var(MATRIX_CHILD_CONFIG_ENV),
-    }
-    let flow_info = matrix_child_flow(&child)?;
-    run_task_with_options(
-        &flow_info,
-        Rc::new(RefCell::new(child.flow_state)),
-        &child.step,
-        &RunTaskOptions {
-            plugins_enabled: child.plugins_enabled,
-            command_override: None,
-        },
-    )
-}
+const MATRIX_FORK_TASK_ENV: &str = "CARGO_MAKE_MATRIX_FORK_TASK";
 
 fn parallel_matrix_concurrency(
-    parallel: MatrixParallel,
+    parallel: Option<&serde_json::Value>,
     available: usize,
     combinations: usize,
-) -> usize {
+) -> Result<Option<usize>, CargoMakeError> {
     let limit = match parallel {
-        MatrixParallel::Boolean(true) => available.max(1),
-        MatrixParallel::Boolean(false) => unreachable!("sequential matrix cannot be forked"),
-        MatrixParallel::Limit(limit) => limit,
+        None | Some(serde_json::Value::Bool(false)) => return Ok(None),
+        Some(serde_json::Value::Bool(true)) => available.max(1),
+        Some(serde_json::Value::Number(number)) => number
+            .as_u64()
+            .and_then(|value| usize::try_from(value).ok())
+            .filter(|value| *value > 0)
+            .ok_or_else(|| {
+                CargoMakeError::InvalidConfig(
+                    "parallel must be a positive integer or boolean".to_string(),
+                )
+            })?,
+        _ => {
+            return Err(CargoMakeError::InvalidConfig(
+                "parallel must be a positive integer or boolean".to_string(),
+            ))
+        }
     };
-    limit.min(combinations)
+    Ok(Some(limit.min(combinations)))
 }
 
 fn run_parallel_matrix(
     flow_info: &FlowInfo,
-    flow_state: &FlowState,
     step: &Step,
     combinations: &[Vec<(String, String)>],
-    options: &RunTaskOptions,
+    concurrency: usize,
 ) -> Result<(), CargoMakeError> {
-    let mut child_step = step.clone();
-    child_step.config.matrix = None;
-    child_step.config.parallel = None;
-    let child = MatrixChild {
-        config: flow_info.config.clone(),
-        task: flow_info.task.clone(),
-        env_info: flow_info.env_info.clone(),
-        disable_workspace: flow_info.disable_workspace,
-        disable_on_error: flow_info.disable_on_error,
-        allow_private: flow_info.allow_private,
-        skip_init_end_tasks: flow_info.skip_init_end_tasks,
-        skip_tasks_pattern: flow_info
-            .skip_tasks_pattern
-            .as_ref()
-            .map(ToString::to_string),
-        cli_arguments: flow_info.cli_arguments.clone(),
-        flow_state: flow_state.clone(),
-        plugins_enabled: options.plugins_enabled,
-        step: child_step,
-        previous_child_config: std::env::var_os(MATRIX_CHILD_CONFIG_ENV),
-        log_level: logger::get_log_level(),
-        color: !envmnt::is("CARGO_MAKE_DISABLE_COLOR"),
-    };
-    let file = matrix_child_file(&child)?;
-    let executable = std::env::current_exe()?;
-    let concurrency = parallel_matrix_concurrency(
-        step.config.parallel.expect("parallel matrix setting"),
-        thread::available_parallelism().map_or(1, |count| count.get()),
-        combinations.len(),
-    );
     let ignore_errors = step.config.ignore_errors.unwrap_or(false);
-    type WorkerResult = Option<std::io::Result<Output>>;
-    let (sender, receiver) = mpsc::channel::<(usize, usize, WorkerResult)>();
+    let (sender, receiver) = mpsc::channel::<(usize, usize, Option<std::io::Result<Output>>)>();
     let failed = Arc::new(Mutex::new(false));
     let mut next = 0;
     let mut running = 0;
     let mut replay = 0;
     let mut stopped = false;
-    let mut results: Vec<Option<WorkerResult>> = (0..combinations.len()).map(|_| None).collect();
+    let mut results: Vec<Option<Option<std::io::Result<Output>>>> =
+        (0..combinations.len()).map(|_| None).collect();
     let mut first_error = None;
 
     thread::scope(|scope| {
@@ -599,32 +443,25 @@ fn run_parallel_matrix(
             let (work_sender, work_receiver) = mpsc::channel::<usize>();
             workers.push(work_sender);
             let sender = sender.clone();
-            let executable = &executable;
-            let path = &file.0;
+            let mut child_flow_info = flow_info.clone();
+            child_flow_info.task = step.name.clone();
+            let mut fork_step = create_fork_step(&child_flow_info);
+            let command = fork_step.config.command.take().expect("fork proxy command");
+            let args = fork_step.config.args.take();
             let failed = Arc::clone(&failed);
             scope.spawn(move || {
                 while let Ok(index) = work_receiver.recv() {
-                    let process = {
-                        let stopped = failed.lock().expect("matrix scheduler lock poisoned");
-                        if *stopped {
-                            None
-                        } else {
-                            Some(
-                                Command::new(executable)
-                                    .arg("--cargo-make-internal-matrix")
-                                    .arg(path)
-                                    .envs(
-                                        combinations[index].iter().map(|(key, value)| (key, value)),
-                                    )
-                                    .stdin(Stdio::inherit())
-                                    .stdout(Stdio::piped())
-                                    .stderr(Stdio::piped())
-                                    .spawn(),
-                            )
-                        }
+                    let should_stop = *failed.lock().expect("matrix scheduler lock poisoned");
+                    let process = if should_stop {
+                        None
+                    } else {
+                        let mut env = combinations[index].clone();
+                        env.push((MATRIX_FORK_TASK_ENV.to_string(), step.name.clone()));
+                        Some(command::run_command_get_output_with_env(
+                            &command, &args, &env,
+                        ))
                     };
-                    let result =
-                        process.map(|process| process.and_then(|child| child.wait_with_output()));
+                    let result = process;
                     if matches!(&result, Some(Err(_)))
                         || (!ignore_errors
                             && matches!(&result, Some(Ok(output)) if !output.status.success()))
@@ -706,7 +543,6 @@ pub(crate) fn run_task(
 ) -> Result<(), CargoMakeError> {
     let options = RunTaskOptions {
         plugins_enabled: true,
-        command_override: None,
     };
 
     run_task_with_options(flow_info, flow_state, step, &options)
@@ -737,15 +573,7 @@ pub(crate) fn run_task_with_options(
     step: &Step,
     options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
-    if matches!(step.config.parallel, Some(MatrixParallel::Limit(0))) {
-        return Err(CargoMakeError::InvalidConfig(
-            "parallel must be at least 1".to_string(),
-        ));
-    }
-    let parallel = matches!(
-        step.config.parallel,
-        Some(MatrixParallel::Boolean(true) | MatrixParallel::Limit(_))
-    );
+    let parallel = parallel_matrix_concurrency(step.config.parallel.as_ref(), 1, 1)?.is_some();
     if parallel && step.config.matrix.is_none() {
         return Err(CargoMakeError::InvalidConfig(
             "parallel requires a matrix".to_string(),
@@ -779,17 +607,12 @@ fn run_task_with_options_inner(
 ) -> Result<(), CargoMakeError> {
     if let Some(matrix) = &step.config.matrix {
         let combinations = expand_matrix(matrix)?;
-        if matches!(
-            step.config.parallel,
-            Some(MatrixParallel::Boolean(true) | MatrixParallel::Limit(_))
-        ) {
-            return run_parallel_matrix(
-                flow_info,
-                &flow_state.borrow(),
-                step,
-                &combinations,
-                options,
-            );
+        if let Some(concurrency) = parallel_matrix_concurrency(
+            step.config.parallel.as_ref(),
+            thread::available_parallelism().map_or(1, |count| count.get()),
+            combinations.len(),
+        )? {
+            return run_parallel_matrix(flow_info, step, &combinations, concurrency);
         }
         let mut previous: Vec<(String, Option<std::ffi::OsString>)> = Vec::new();
         for (env_name, _) in &combinations[0] {
@@ -913,7 +736,7 @@ fn run_task_with_options_inner(
 
                             // run command
                             if !script_runner_done {
-                                command::run(&updated_step, options.command_override.as_deref())?;
+                                command::run(&updated_step)?;
                             };
                             Ok(true)
                         })?;
@@ -1241,7 +1064,28 @@ pub fn run(
 
     let flow_state_rc = Rc::new(RefCell::new(flow_state));
 
-    if flow_info.disable_on_error || flow_info.config.config.on_error_task.is_none() {
+    let matrix_fork_task = std::env::var(MATRIX_FORK_TASK_ENV).ok();
+    if matrix_fork_task.as_deref() == Some(task) {
+        std::env::remove_var(MATRIX_FORK_TASK_ENV);
+        let mut task_config = get_normalized_task(&flow_info.config, task, true)?;
+        task_config.matrix = None;
+        task_config.parallel = None;
+        task_config.dependencies = None;
+        let execution_plan = ExecutionPlan {
+            steps: vec![Step {
+                name: task.to_string(),
+                config: task_config,
+            }],
+        };
+        match run_task_flow(&flow_info, flow_state_rc.clone(), &execution_plan) {
+            Err(CargoMakeError::ExitCodeError(code)) if (1..=255).contains(&code) => {
+                return Err(CargoMakeError::ExitCode(std::process::ExitCode::from(
+                    code as u8,
+                )));
+            }
+            result => result?,
+        }
+    } else if flow_info.disable_on_error || flow_info.config.config.on_error_task.is_none() {
         run_flow(&flow_info, flow_state_rc.clone(), false)?;
     } else {
         run_protected_flow(&flow_info, flow_state_rc.clone())?;

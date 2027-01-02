@@ -76,7 +76,6 @@ fn run_valid() {
         },
         &RunTaskOptions {
             plugins_enabled: true,
-            command_override: None,
         },
     );
 
