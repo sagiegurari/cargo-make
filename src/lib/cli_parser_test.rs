@@ -120,6 +120,32 @@ fn parse_args_help_short() {
 }
 
 #[test]
+fn help_option_descriptions_are_aligned() {
+    let spec = create_cli(&GlobalConfig::new(), CliSpec::new(), true);
+    let help = cliparser::help(&spec);
+    let content = include_str!("../../docs/_includes/content.md");
+    let readme = include_str!("../../README.md");
+
+    for text in [&help[..], content, readme] {
+        for (option, description) in [
+            ("--log-output <LOG OUTPUT>", "The log output stream"),
+            ("--loglevel, -l <LOG LEVEL>", "The log level"),
+            ("--verbose, -v", "Sets the log level to verbose"),
+            (
+                "--env-file <FILE>",
+                "Set environment variables from provided file",
+            ),
+        ] {
+            let line = text
+                .lines()
+                .find(|line| line.trim_start().starts_with(option))
+                .unwrap();
+            assert_eq!(line.find(description), Some(41), "{line}");
+        }
+    }
+}
+
+#[test]
 fn parse_args_version_long() {
     assert_eq!(
         format!(
