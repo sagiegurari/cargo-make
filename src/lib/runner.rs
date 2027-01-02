@@ -15,7 +15,15 @@ mod runner_test;
 use indexmap::IndexMap;
 use regex::Regex;
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::thread;
 use std::time::SystemTime;
 
@@ -34,9 +42,399 @@ use crate::scriptengine;
 use crate::time_summary;
 use crate::types::{
     CliArgs, Config, DeprecationInfo, EnvInfo, EnvValue, ExecutionPlan, FlowInfo, FlowState,
-    MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step, Task, TaskHook,
-    TaskWatchOptions,
+    MaybeArray, ParallelEnvSnapshot, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo,
+    Step, Task, TaskHook, TaskIdentifier, TaskWatchOptions,
 };
+
+const PARALLEL_COMPLETED: &str = "CARGO_MAKE_INTERNAL_PARALLEL_COMPLETED";
+const PARALLEL_JOURNAL: &str = "CARGO_MAKE_INTERNAL_PARALLEL_JOURNAL";
+const PARALLEL_ANCESTORS: &str = "CARGO_MAKE_INTERNAL_PARALLEL_ANCESTORS";
+const PARALLEL_ENV_KEYS: &str = "CARGO_MAKE_INTERNAL_PARALLEL_ENV_KEYS";
+
+pub(crate) struct ParallelContext {
+    completed: HashSet<String>,
+    journal: PathBuf,
+    ancestors: Vec<String>,
+    environment: Vec<(String, Option<OsString>)>,
+}
+
+impl ParallelContext {
+    pub(crate) fn restore_environment(&self) {
+        for (key, value) in &self.environment {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+    }
+}
+
+pub(crate) fn take_parallel_context() -> Result<Option<ParallelContext>, CargoMakeError> {
+    let journal = std::env::var_os(PARALLEL_JOURNAL);
+    let completed = std::env::var(PARALLEL_COMPLETED);
+    let ancestors = std::env::var(PARALLEL_ANCESTORS);
+    let env_keys = std::env::var(PARALLEL_ENV_KEYS);
+    std::env::remove_var(PARALLEL_COMPLETED);
+    std::env::remove_var(PARALLEL_ANCESTORS);
+    std::env::remove_var(PARALLEL_JOURNAL);
+    std::env::remove_var(PARALLEL_ENV_KEYS);
+    let Some(journal) = journal else {
+        return Ok(None);
+    };
+    let completed = completed
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?;
+    let ancestors = ancestors
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?;
+    let env_keys = env_keys
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?;
+    let env_keys: Vec<String> = serde_json::from_str(&env_keys)
+        .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?;
+    if env_keys.iter().any(|key| {
+        key.is_empty()
+            || key.contains(['=', '\0'])
+            || key.starts_with("CARGO_MAKE_INTERNAL_PARALLEL_")
+    }) {
+        return Err(CargoMakeError::InvalidConfig(
+            "invalid parallel environment variable name".to_string(),
+        ));
+    }
+    Ok(Some(ParallelContext {
+        completed: serde_json::from_str(&completed)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?,
+        journal: journal.into(),
+        ancestors: serde_json::from_str(&ancestors)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?,
+        environment: env_keys
+            .into_iter()
+            .map(|key| {
+                let value = std::env::var_os(&key);
+                (key, value)
+            })
+            .collect(),
+    }))
+}
+
+struct CompletionJournal(PathBuf);
+
+impl CompletionJournal {
+    fn new() -> Result<Self, CargoMakeError> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let path = std::env::temp_dir().join(format!(
+                "cargo-make-parallel-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            match options.open(&path) {
+                Ok(mut file) => {
+                    let journal = Self(path);
+                    file.write_all(b"[]")?;
+                    return Ok(journal);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+
+    fn read(&self) -> Result<HashSet<String>, CargoMakeError> {
+        let contents = fs::read(&self.0)?;
+        serde_json::from_slice(&contents).map_err(|error| {
+            CargoMakeError::InvalidConfig(format!("parallel completion journal: {error}"))
+        })
+    }
+}
+
+struct ParallelWorkerGuard {
+    index: usize,
+    sender: mpsc::Sender<(usize, std::io::Result<Output>)>,
+    sent: bool,
+}
+
+struct ParallelResult {
+    dependency: TaskIdentifier,
+    journal: CompletionJournal,
+    output: Option<std::io::Result<Output>>,
+}
+
+impl Drop for ParallelWorkerGuard {
+    fn drop(&mut self) {
+        if !self.sent {
+            drop(self.sender.send((
+                self.index,
+                Err(std::io::Error::other("parallel dependency worker panicked")),
+            )));
+        }
+    }
+}
+
+impl Drop for CompletionJournal {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_file(&self.0) {
+            warn!("Unable to remove parallel completion journal: {}", error);
+        }
+    }
+}
+
+fn write_completion_journal(
+    path: &Path,
+    completed: &HashSet<String>,
+) -> Result<(), CargoMakeError> {
+    let data = serde_json::to_vec(completed).map_err(|error| {
+        CargoMakeError::InvalidConfig(format!("parallel completion journal: {error}"))
+    })?;
+    fs::write(path, data)?;
+    Ok(())
+}
+
+fn parallel_command(
+    flow_info: &FlowInfo,
+    dependency: &TaskIdentifier,
+    completed: &HashSet<String>,
+    ancestors: &[String],
+    env_keys: &HashSet<String>,
+    journal: &CompletionJournal,
+) -> Result<Command, CargoMakeError> {
+    let (makefile, cwd) = match &dependency.path {
+        Some(path) => {
+            let path = Path::new(path);
+            if path.is_file() {
+                (
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned()),
+                    path.parent().map(Path::to_path_buf),
+                )
+            } else {
+                (Some("Makefile.toml".to_string()), Some(path.to_path_buf()))
+            }
+        }
+        None => (None, None),
+    };
+    let proxy = create_proxy_task(
+        &dependency.name,
+        true,
+        dependency.path.is_none(),
+        makefile,
+        flow_info.cli_arguments.clone(),
+    );
+    let mut args = proxy.args.unwrap_or_default();
+    args.insert(1, logger::get_log_output().name().to_string());
+    args.insert(1, "--log-output".to_string());
+    if dependency.path.is_none() {
+        args.insert(1, "--no-workspace".to_string());
+        if let Some(pattern) = &flow_info.skip_tasks_pattern {
+            args.insert(1, pattern.as_str().to_string());
+            args.insert(1, "--skip-tasks".to_string());
+        }
+    }
+    let executable = std::env::current_exe()?;
+    let executable_name = executable.file_stem().and_then(|name| name.to_str());
+    let mut command = match executable_name {
+        Some("cargo-make") => Command::new(executable),
+        Some("makers") => {
+            args.remove(0);
+            Command::new(executable)
+        }
+        _ => Command::new(proxy.command.expect("proxy command")),
+    };
+    command.args(args).stdin(Stdio::inherit());
+    if let Some(cwd) = cwd.filter(|path| !path.as_os_str().is_empty()) {
+        command.current_dir(cwd);
+    }
+    command.env_clear().envs(std::env::vars_os());
+    let initial = if dependency.path.is_none() {
+        completed.clone()
+    } else {
+        HashSet::new()
+    };
+    command.env(
+        PARALLEL_COMPLETED,
+        serde_json::to_string(&initial)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?,
+    );
+    command.env(
+        PARALLEL_ANCESTORS,
+        serde_json::to_string(ancestors)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?,
+    );
+    command.env(
+        PARALLEL_ENV_KEYS,
+        serde_json::to_string(env_keys)
+            .map_err(|error| CargoMakeError::InvalidConfig(format!("parallel state: {error}")))?,
+    );
+    command.env(PARALLEL_JOURNAL, &journal.0);
+    Ok(command)
+}
+
+fn run_parallel_dependencies(
+    flow_info: &FlowInfo,
+    flow_state: &Rc<RefCell<FlowState>>,
+    step: &Step,
+    completed: &mut HashSet<String>,
+    env_keys: &HashSet<String>,
+) -> Result<(), CargoMakeError> {
+    let Some(parallel) = step.config.parallel else {
+        return Ok(());
+    };
+    let Some(dependencies) = &step.config.dependencies else {
+        return Ok(());
+    };
+    let Some(limit) = parallel.concurrency(dependencies.len()) else {
+        return Ok(());
+    };
+    let mut seen = HashSet::new();
+    let mut pending = VecDeque::new();
+    for dependency in dependencies {
+        let identifier: TaskIdentifier = dependency.clone().into();
+        let identity = identifier.to_string();
+        let skipped = flow_info
+            .skip_tasks_pattern
+            .as_ref()
+            .is_some_and(|pattern| pattern.is_match(&identifier.name));
+        if !skipped && !completed.contains(&identity) && seen.insert(identity) {
+            pending.push_back(identifier);
+        }
+    }
+    if pending.is_empty() {
+        return Ok(());
+    }
+
+    let makefile = std::env::var("CARGO_MAKE_MAKEFILE_PATH").unwrap_or_default();
+    let current = format!("{}:{}", makefile, step.name);
+    let mut ancestors = flow_state.borrow().parallel_ancestors.clone();
+    if ancestors.contains(&current) {
+        return Err(CargoMakeError::CircularReference(step.name.clone()));
+    }
+    ancestors.push(current);
+
+    let ignore_errors = step.config.should_ignore_errors();
+    debug!(
+        "Parallel dependencies of {}: limit {}, ignore errors {}",
+        step.name, limit, ignore_errors
+    );
+    let mut prepared = VecDeque::new();
+    for dependency in pending {
+        let journal = CompletionJournal::new()?;
+        let command = parallel_command(
+            flow_info,
+            &dependency,
+            completed,
+            &ancestors,
+            env_keys,
+            &journal,
+        )?;
+        prepared.push_back((dependency, journal, command));
+    }
+    let (sender, receiver) = mpsc::channel();
+    let mut results: Vec<Option<ParallelResult>> = (0..prepared.len()).map(|_| None).collect();
+    let mut running = 0;
+    let mut next = 0;
+    let mut failed = false;
+    while running > 0 || (!prepared.is_empty() && (!failed || ignore_errors)) {
+        while running < limit && !prepared.is_empty() && (!failed || ignore_errors) {
+            let (dependency, journal, mut command) =
+                prepared.pop_front().expect("pending dependency");
+            let index = next;
+            next += 1;
+            results[index] = Some(ParallelResult {
+                dependency,
+                journal,
+                output: None,
+            });
+            let sender = sender.clone();
+            match thread::Builder::new().spawn(move || {
+                let mut guard = ParallelWorkerGuard {
+                    index,
+                    sender,
+                    sent: false,
+                };
+                let result = command.output();
+                guard.sent = true;
+                drop(guard.sender.send((index, result)));
+            }) {
+                Ok(_) => running += 1,
+                Err(error) => {
+                    failed = true;
+                    results[index].as_mut().expect("started dependency").output = Some(Err(error));
+                }
+            }
+        }
+        if running == 0 {
+            continue;
+        }
+        let mut event = receiver.recv().map_err(|error| {
+            CargoMakeError::InvalidConfig(format!("parallel worker failed: {error}"))
+        })?;
+        loop {
+            let (index, result) = event;
+            running -= 1;
+            if result
+                .as_ref()
+                .map_or(true, |output| !output.status.success())
+            {
+                failed = true;
+            }
+            results[index].as_mut().expect("started dependency").output = Some(result);
+            match receiver.try_recv() {
+                Ok(next_event) => event = next_event,
+                Err(mpsc::TryRecvError::Empty | mpsc::TryRecvError::Disconnected) => break,
+            }
+        }
+    }
+
+    let mut failure = None;
+    for result in results.into_iter().flatten() {
+        let ParallelResult {
+            dependency,
+            journal,
+            output,
+        } = result;
+        let result = output.expect("finished dependency");
+        match result {
+            Ok(output) => {
+                std::io::stdout().write_all(&output.stdout)?;
+                std::io::stdout().flush()?;
+                std::io::stderr().write_all(&output.stderr)?;
+                std::io::stderr().flush()?;
+                if dependency.path.is_none() {
+                    completed.extend(journal.read()?);
+                }
+                if output.status.success() {
+                    completed.insert(dependency.to_string());
+                } else {
+                    warn!("Parallel dependency {} failed.", dependency);
+                    if failure.is_none() {
+                        failure = Some(CargoMakeError::ExitCodeError(
+                            output.status.code().unwrap_or(-1),
+                        ));
+                    }
+                }
+            }
+            Err(error) => {
+                warn!(
+                    "Unable to start parallel dependency {}: {}",
+                    dependency, error
+                );
+                if failure.is_none() {
+                    failure = Some(error.into());
+                }
+            }
+        }
+    }
+    if !ignore_errors {
+        if let Some(error) = failure {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
 
 fn do_in_task_working_directory<F>(step: &Step, mut action: F) -> Result<(), CargoMakeError>
 where
@@ -665,8 +1063,83 @@ fn run_task_flow(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
     execution_plan: &ExecutionPlan,
+    identities: &[Option<String>],
 ) -> Result<(), CargoMakeError> {
-    for step in &execution_plan.steps {
+    let (mut completed, journal) = {
+        let mut state = flow_state.borrow_mut();
+        (
+            state.parallel_initial_completed.take().unwrap_or_default(),
+            state.parallel_journal.take(),
+        )
+    };
+    let mut parallel_completed = completed.clone();
+    let baseline = {
+        let mut state = flow_state.borrow_mut();
+        state
+            .parallel_env_baseline
+            .get_or_insert_with(|| ParallelEnvSnapshot(std::env::vars_os().collect()))
+            .0
+            .clone()
+    };
+    let mut env_keys = flow_state.borrow().parallel_env_keys.clone();
+    for (step, identity) in execution_plan.steps.iter().zip(identities) {
+        if identity
+            .as_ref()
+            .is_some_and(|name| parallel_completed.contains(name))
+        {
+            continue;
+        }
+        if identity.is_some() {
+            if step
+                .config
+                .parallel
+                .and_then(|value| value.concurrency(1))
+                .is_some()
+                && step
+                    .config
+                    .dependencies
+                    .as_ref()
+                    .is_some_and(|dependencies| !dependencies.is_empty())
+            {
+                if let Some(dependencies) = &step.config.dependencies {
+                    for dependency in dependencies {
+                        let identity = TaskIdentifier::from(dependency.clone()).to_string();
+                        if completed.contains(&identity) {
+                            parallel_completed.insert(identity);
+                        }
+                    }
+                }
+                let current: HashMap<OsString, OsString> = std::env::vars_os().collect();
+                for key in baseline.keys().chain(current.keys()) {
+                    if baseline.get(key) != current.get(key) {
+                        let name = key.to_str().ok_or_else(|| CargoMakeError::InvalidConfig(
+                            "cannot propagate a changed environment variable with a non-Unicode name".to_string()
+                        ))?;
+                        if !name.starts_with("CARGO_MAKE_CURRENT_TASK_")
+                            && !matches!(
+                                name,
+                                "CARGO_MAKE_WORKING_DIRECTORY"
+                                    | "CARGO_MAKE_TASK"
+                                    | "CARGO_MAKE_TASK_ARGS"
+                                    | "CARGO_MAKE_COMMAND"
+                                    | "CARGO_MAKE_MAKEFILE_PATH"
+                            )
+                        {
+                            env_keys.insert(name.to_string());
+                        }
+                    }
+                }
+            }
+            let previous = completed.clone();
+            let dependencies_result =
+                run_parallel_dependencies(flow_info, &flow_state, step, &mut completed, &env_keys);
+            parallel_completed.extend(completed.difference(&previous).cloned());
+            if let Some(path) = &journal {
+                write_completion_journal(path, &completed)?;
+            }
+            dependencies_result?;
+        }
+
         let config = &flow_info.config.config;
         let before_hook = resolve_hook(&step.config.before_each_task, &config.before_each_task);
         let after_hook = resolve_hook(&step.config.after_each_task, &config.after_each_task);
@@ -675,6 +1148,12 @@ fn run_task_flow(
             || is_hook_excluded(flow_info, step, &before_hook, &after_hook)
         {
             run_task(flow_info, flow_state.clone(), step)?;
+            if let Some(identity) = identity {
+                completed.insert(identity.clone());
+                if let Some(path) = &journal {
+                    write_completion_journal(path, &completed)?;
+                }
+            }
             continue;
         }
 
@@ -698,6 +1177,12 @@ fn run_task_flow(
         }
 
         result?;
+        if let Some(identity) = identity {
+            completed.insert(identity.clone());
+            if let Some(path) = &journal {
+                write_completion_journal(path, &completed)?;
+            }
+        }
     }
 
     Ok(())
@@ -798,19 +1283,21 @@ pub(crate) fn run_flow(
 ) -> Result<(), CargoMakeError> {
     let allow_private = sub_flow || flow_info.allow_private;
 
-    let execution_plan = ExecutionPlanBuilder {
+    let initial_completed = flow_state.borrow().parallel_initial_completed.clone();
+    let (execution_plan, identities) = ExecutionPlanBuilder {
         crate_info: Some(&flow_info.env_info.crate_info),
         disable_workspace: flow_info.disable_workspace,
         allow_private,
         sub_flow,
         skip_tasks_pattern: flow_info.skip_tasks_pattern.as_ref(),
         skip_init_end_tasks: flow_info.skip_init_end_tasks,
+        completed: initial_completed.as_ref(),
         ..ExecutionPlanBuilder::new(&flow_info.config, &flow_info.task)
     }
-    .build()?;
+    .build_with_identities()?;
     debug!("Created execution plan: {:#?}", execution_plan);
 
-    run_task_flow(flow_info, flow_state, &execution_plan)?;
+    run_task_flow(flow_info, flow_state, &execution_plan, &identities)?;
 
     Ok(())
 }
@@ -856,6 +1343,26 @@ pub fn run(
     start_time: SystemTime,
     time_summary_vec: Vec<(String, u128)>,
 ) -> Result<(), CargoMakeError> {
+    run_with_parallel(
+        config,
+        task,
+        env_info,
+        cli_args,
+        start_time,
+        time_summary_vec,
+        None,
+    )
+}
+
+pub(crate) fn run_with_parallel(
+    config: Config,
+    task: &str,
+    env_info: EnvInfo,
+    cli_args: &CliArgs,
+    start_time: SystemTime,
+    time_summary_vec: Vec<(String, u128)>,
+    parallel_context: Option<ParallelContext>,
+) -> Result<(), CargoMakeError> {
     time_summary::init(&config, cli_args);
 
     let skip_tasks_pattern = match cli_args.skip_tasks_pattern {
@@ -882,6 +1389,16 @@ pub fn run(
     };
     let mut flow_state = FlowState::new();
     flow_state.time_summary = time_summary_vec;
+    if let Some(context) = parallel_context {
+        flow_state.parallel_initial_completed = Some(context.completed);
+        flow_state.parallel_ancestors = context.ancestors;
+        flow_state.parallel_journal = Some(context.journal);
+        flow_state.parallel_env_keys = context
+            .environment
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+    }
 
     let flow_state_rc = Rc::new(RefCell::new(flow_state));
 

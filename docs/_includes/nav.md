@@ -6,6 +6,7 @@
 * [Usage](#usage)
     * [Simple Example](#usage-simple)
     * [Tasks, Dependencies, and Aliases](#usage-task-dependencies-alias)
+        * [Parallel Dependencies](#usage-parallel-dependencies)
     * [Commands, Scripts, and Sub Tasks](#usage-task-command-script-task)
         * [Sub Task](#usage-task-command-script-task-examplesubtask)
         * [Command](#usage-task-command-script-task-examplecommand)

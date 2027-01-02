@@ -208,7 +208,7 @@ It will try to run test, see that it has dependencies and those have other depen
 Therefore it will create an execution plan for the tasks based on the tasks and their dependencies.<br>
 In our case it will invoke format -> build -> test.<br>
 
-The same task will never be executed twice. So, if we have, for example:
+In a sequential execution plan, the same task will never be executed twice. So, if we have, for example:
 
 ```toml
 [tasks.A]
@@ -337,6 +337,30 @@ If you run task **my_task** on windows, mac or freebsd, it will invoke the **do_
 However, if executed on a linux platform, it will invoke the **run** task.
 
 *As a side note, cargo-make will attempt to invoke the task dependencies in the order that they were defined, unless they are defined also as sub dependencies.*
+
+<a name="usage-parallel-dependencies"></a>
+#### Parallel Dependencies
+
+A task can run its direct dependencies concurrently in isolated cargo-make subprocesses:
+
+```toml
+[tasks.all]
+dependencies = ["lint", "test", "build"]
+parallel = 2
+command = "echo"
+args = ["done"]
+```
+
+`parallel = true` uses the available parallelism (falling back to 1); a positive integer limits the number of concurrent dependencies. Both are capped at the number of dependencies. `parallel = 1` still uses subprocesses. Omit `parallel` or set it to `false` for the usual sequential, in-process behavior. Zero, negative numbers, fractions, and strings are invalid. A task without dependencies runs normally.
+
+Each dependency runs with its transitive dependencies in a forked flow. Changes to the environment, current directory, or `assign` variables in a fork do not propagate to siblings or the parent. Standard output and standard error are buffered separately and replayed in dependency declaration order, to their original streams. Cargo-make's normal log-output setting still applies.
+
+After a failure, no new dependencies are started; already-running dependencies finish, and the earliest failure in declaration order is reported. The parent runs only after its dependencies succeed. If the parent sets `ignore_errors = true`, all dependencies are attempted and the parent runs; each dependency's own `ignore_errors` is respected.
+
+Duplicate direct dependencies run once, as do dependencies already completed earlier in the flow. Successful forked tasks are recorded as completed for later tasks. A transitive dependency shared by separate parallel branches may run once in each branch.
+`--print-steps` displays a sequentialized view of parallel branches, not their actual execution order.
+
+`parallel` controls dependencies only; it does not require a matrix or parallelize matrix combinations. When a task has both, its dependencies run first, then its matrix combinations run sequentially as usual. This setting is separate from `run_task = { parallel = true }`.
 
 <a name="usage-task-command-script-task"></a>
 ### Commands, Scripts, and Sub Tasks
@@ -3779,6 +3803,7 @@ The plugin SDK contains the following:
     * task.has_script - true if the task has a script definition
     * task.has_run_task - true if the task has a run_task definition
     * task.has_dependencies - true if the task has dependencies
+    * task.parallel - `true`, `false`, or the dependency concurrency limit, or empty if unset
     * task.has_toolchain_specifier - true if the task has toolchain definition
     * task.name - The task name
     * task.description - The description

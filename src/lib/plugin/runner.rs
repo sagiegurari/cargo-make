@@ -174,6 +174,15 @@ fn setup_script_globals_for_task(context: &mut Context, step: &Step, script: &mu
         task.dependencies.is_some().to_string(),
     );
     context.variables.insert(
+        "task.parallel".to_string(),
+        task.parallel
+            .map(|value| match value {
+                crate::types::ParallelDependencies::Enabled(value) => value.to_string(),
+                crate::types::ParallelDependencies::Limit(value) => value.to_string(),
+            })
+            .unwrap_or_default(),
+    );
+    context.variables.insert(
         "task.has_toolchain_specifier".to_string(),
         task.toolchain.is_some().to_string(),
     );

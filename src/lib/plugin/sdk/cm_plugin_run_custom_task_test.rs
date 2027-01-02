@@ -111,6 +111,7 @@ fn run_boolean_fields() {
     let mut task = Task::new();
     task.plugin = Some("test".to_string());
     task.private = Some(true);
+    task.parallel = Some(crate::types::ParallelDependencies::Enabled(true));
     task.script_runner = Some("@duckscript".to_string());
     task.script = Some(ScriptValue::SingleLine(
         r#"
@@ -130,21 +131,26 @@ fn run_boolean_fields() {
         plugins,
     });
 
-    let done = runner::run_task(
-        &flow_info,
-        Rc::new(RefCell::new(FlowState::new())),
-        &Step {
-            name: "test".to_string(),
-            config: task,
-        },
-        &RunTaskOptions {
-            plugins_enabled: true,
-        },
-    );
-
-    assert!(done);
+    for parallel in [
+        crate::types::ParallelDependencies::Enabled(true),
+        crate::types::ParallelDependencies::Limit(std::num::NonZeroUsize::new(2).unwrap()),
+    ] {
+        task.parallel = Some(parallel);
+        let done = runner::run_task(
+            &flow_info,
+            Rc::new(RefCell::new(FlowState::new())),
+            &Step {
+                name: "test".to_string(),
+                config: task.clone(),
+            },
+            &RunTaskOptions {
+                plugins_enabled: true,
+            },
+        );
+        assert!(done);
+    }
     assert!(envmnt::is_equal(
         "cm_plugin_run_custom_task_test_boolean_fields",
-        "xx"
+        "xxxx"
     ));
 }

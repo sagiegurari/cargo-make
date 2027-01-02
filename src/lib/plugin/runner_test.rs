@@ -7,6 +7,41 @@ use crate::types::{
 };
 
 #[test]
+fn parallel_dependency_metadata_is_exposed() {
+    for (parallel, expected) in [
+        (None, ""),
+        (
+            Some(crate::types::ParallelDependencies::Enabled(false)),
+            "false",
+        ),
+        (
+            Some(crate::types::ParallelDependencies::Enabled(true)),
+            "true",
+        ),
+        (
+            Some(crate::types::ParallelDependencies::Limit(
+                std::num::NonZeroUsize::new(2).unwrap(),
+            )),
+            "2",
+        ),
+    ] {
+        let mut context = duck_script::create_common_context(&[]);
+        let step = Step {
+            name: "test".to_string(),
+            config: Task {
+                parallel,
+                ..Task::new()
+            },
+        };
+        setup_script_globals_for_task(&mut context, &step, &mut String::new());
+        assert_eq!(
+            context.variables.get("task.parallel").map(String::as_str),
+            Some(expected)
+        );
+    }
+}
+
+#[test]
 fn get_plugin_name_recursive_empty() {
     let aliases = IndexMap::new();
 
@@ -444,6 +479,7 @@ fn run_task_invoked_valid() {
     let mut task = Task {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),
