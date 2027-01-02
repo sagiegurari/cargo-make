@@ -947,6 +947,70 @@ fn create_with_dependencies() {
 }
 
 #[test]
+fn parallel_dependencies_are_deferred_and_completed_steps_are_excluded() {
+    let mut config = Config::default();
+    let mut task = Task::new();
+    task.dependencies = Some(vec!["first".into(), "second".into()]);
+    task.parallel = Some(crate::types::ParallelDependencies::Enabled(true));
+    config.tasks.insert("all".to_string(), task);
+    config.tasks.insert("first".to_string(), Task::new());
+    config.tasks.insert("second".to_string(), Task::new());
+
+    let (plan, identities) = ExecutionPlanBuilder::new(&config, "all")
+        .build_with_identities()
+        .unwrap();
+    assert_eq!(
+        plan.steps
+            .iter()
+            .map(|step| step.name.as_str())
+            .collect::<Vec<_>>(),
+        ["all"]
+    );
+    assert_eq!(identities, [Some("all".to_string())]);
+
+    let plan = ExecutionPlanBuilder {
+        expand_parallel: true,
+        ..ExecutionPlanBuilder::new(&config, "all")
+    }
+    .build()
+    .unwrap();
+    assert_eq!(
+        plan.steps
+            .iter()
+            .map(|step| step.name.as_str())
+            .collect::<Vec<_>>(),
+        ["first", "second", "all"]
+    );
+    config.tasks.get_mut("first").unwrap().dependencies = Some(vec!["all".into()]);
+    let error = ExecutionPlanBuilder {
+        expand_parallel: true,
+        ..ExecutionPlanBuilder::new(&config, "all")
+    }
+    .build()
+    .unwrap_err();
+    assert!(matches!(error, CargoMakeError::CircularReference(_)));
+    config.tasks.get_mut("first").unwrap().dependencies = None;
+
+    let mut nested = Task::new();
+    nested.dependencies = Some(vec!["first".into(), "second".into()]);
+    config.tasks.insert("nested".to_string(), nested);
+    let completed = ["first".to_string()].into_iter().collect();
+    let plan = ExecutionPlanBuilder {
+        completed: Some(&completed),
+        ..ExecutionPlanBuilder::new(&config, "nested")
+    }
+    .build()
+    .unwrap();
+    assert_eq!(
+        plan.steps
+            .iter()
+            .map(|step| step.name.as_str())
+            .collect::<Vec<_>>(),
+        ["second", "nested"]
+    );
+}
+
+#[test]
 fn create_with_foreign_dependencies_directory() {
     let mut config_section = ConfigSection::new();
     config_section.init_task = Some("init".to_string());
@@ -1223,6 +1287,7 @@ fn create_platform_disabled() {
     task.linux = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1258,6 +1323,7 @@ fn create_platform_disabled() {
     task.windows = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1293,6 +1359,7 @@ fn create_platform_disabled() {
     task.mac = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1328,6 +1395,7 @@ fn create_platform_disabled() {
     task.freebsd = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1578,6 +1646,7 @@ fn get_normalized_task_multi_extend() {
     let platform_task = PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: None,
         description: None,
         category: None,

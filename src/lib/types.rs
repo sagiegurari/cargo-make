@@ -14,7 +14,7 @@ use git_info::types::GitInfo;
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
 use rust_info::types::RustInfo;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Returns the platform name
 pub fn get_platform_name() -> String {
@@ -243,6 +243,65 @@ pub(crate) struct RunTaskOptions {
     pub(crate) plugins_enabled: bool,
 }
 
+/// Controls the concurrency of a task's direct dependencies.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum ParallelDependencies {
+    /// Use available parallelism, or disable parallel execution.
+    Enabled(bool),
+    /// Use at most this many concurrent dependencies.
+    Limit(std::num::NonZeroUsize),
+}
+
+impl<'de> serde::Deserialize<'de> for ParallelDependencies {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct ParallelVisitor;
+        impl serde::de::Visitor<'_> for ParallelVisitor {
+            type Value = ParallelDependencies;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a boolean or a positive integer for parallel")
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Self::Value, E> {
+                Ok(ParallelDependencies::Enabled(value))
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                usize::try_from(value)
+                    .ok()
+                    .and_then(std::num::NonZeroUsize::new)
+                    .map(ParallelDependencies::Limit)
+                    .ok_or_else(|| E::invalid_value(serde::de::Unexpected::Unsigned(value), &self))
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
+                u64::try_from(value)
+                    .map_err(|_| E::invalid_value(serde::de::Unexpected::Signed(value), &self))
+                    .and_then(|value| self.visit_u64(value))
+            }
+        }
+        deserializer.deserialize_any(ParallelVisitor)
+    }
+}
+
+impl ParallelDependencies {
+    pub(crate) fn concurrency(self, count: usize) -> Option<usize> {
+        match self {
+            Self::Enabled(false) => None,
+            Self::Enabled(true) => Some(
+                std::thread::available_parallelism()
+                    .map_or(1, std::num::NonZeroUsize::get)
+                    .min(count),
+            ),
+            Self::Limit(limit) => Some(limit.get().min(count)),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 /// Holds persisted data used by cargo-make
 pub struct Cache {
@@ -407,6 +466,16 @@ pub struct FlowInfo {
     pub cli_arguments: Option<Vec<String>>,
 }
 
+#[derive(Clone, Default)]
+#[doc(hidden)]
+pub struct ParallelEnvSnapshot(pub(crate) HashMap<std::ffi::OsString, std::ffi::OsString>);
+
+impl std::fmt::Debug for ParallelEnvSnapshot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("ParallelEnvSnapshot(..)")
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 /// Holds mutable flow state
 pub struct FlowState {
@@ -414,6 +483,16 @@ pub struct FlowState {
     pub time_summary: Vec<(String, u128)>,
     /// forced plugin name
     pub forced_plugin: Option<String>,
+    #[doc(hidden)]
+    pub parallel_initial_completed: Option<HashSet<String>>,
+    #[doc(hidden)]
+    pub parallel_journal: Option<std::path::PathBuf>,
+    #[doc(hidden)]
+    pub parallel_ancestors: Vec<String>,
+    #[doc(hidden)]
+    pub parallel_env_keys: HashSet<String>,
+    #[doc(hidden)]
+    pub parallel_env_baseline: Option<ParallelEnvSnapshot>,
 }
 
 impl FlowState {
@@ -1209,6 +1288,8 @@ pub struct Task {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
+    /// Run direct dependencies in forked subprocesses with bounded concurrency.
+    pub parallel: Option<ParallelDependencies>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1709,6 +1790,12 @@ impl Task {
             self.matrix = None;
         }
 
+        if task.parallel.is_some() {
+            self.parallel = task.parallel;
+        } else if override_values {
+            self.parallel = None;
+        }
+
         if task.cwd.is_some() {
             self.cwd = task.cwd.clone();
         } else if override_values {
@@ -1926,6 +2013,7 @@ impl Task {
                     env: override_task.env.clone(),
                     assign: override_task.assign.clone(),
                     matrix: override_task.matrix.clone(),
+                    parallel: override_task.parallel,
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2129,6 +2217,8 @@ pub struct PlatformOverrideTask {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
+    /// Run direct dependencies in forked subprocesses with bounded concurrency.
+    pub parallel: Option<ParallelDependencies>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2208,6 +2298,10 @@ impl PlatformOverrideTask {
 
             if self.matrix.is_none() && task.matrix.is_some() {
                 self.matrix = task.matrix.clone();
+            }
+
+            if self.parallel.is_none() {
+                self.parallel = task.parallel;
             }
 
             if self.condition.is_none() && task.condition.is_some() {

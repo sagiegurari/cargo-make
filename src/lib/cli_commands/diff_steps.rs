@@ -46,6 +46,7 @@ pub(crate) fn run(
         disable_workspace: cli_args.disable_workspace,
         allow_private: true,
         skip_tasks_pattern: skip_tasks_pattern.as_ref(),
+        expand_parallel: true,
         ..ExecutionPlanBuilder::new(internal_config, task)
     }
     .build()?;
@@ -55,6 +56,7 @@ pub(crate) fn run(
         disable_workspace: cli_args.disable_workspace,
         allow_private: true,
         skip_tasks_pattern: skip_tasks_pattern.as_ref(),
+        expand_parallel: true,
         ..ExecutionPlanBuilder::new(external_config, task)
     }
     .build()?;

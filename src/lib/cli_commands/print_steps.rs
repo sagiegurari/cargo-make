@@ -95,6 +95,7 @@ pub fn print(
         disable_workspace,
         skip_tasks_pattern: skip_tasks_pattern_regex.as_ref(),
         skip_init_end_tasks,
+        expand_parallel: true,
         ..ExecutionPlanBuilder::new(config, task)
     }
     .build()?;

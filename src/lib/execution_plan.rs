@@ -427,93 +427,115 @@ fn is_workspace_flow(
     }
 }
 
-/// Creates an execution plan for the given step based on existing execution plan data
-fn create_for_step(
-    config: &Config,
-    task: &TaskIdentifier,
-    steps: &mut Vec<Step>,
-    task_names: &mut HashSet<String>,
-    root: bool,
-    allow_private: bool,
-    skip_tasks_pattern: Option<&Regex>,
-) -> Result<(), CargoMakeError> {
-    if let Some(skip_tasks_pattern_regex) = skip_tasks_pattern {
-        if skip_tasks_pattern_regex.is_match(&task.name) {
+struct PlanTraversal<'a> {
+    config: &'a Config,
+    steps: &'a mut Vec<Step>,
+    identities: &'a mut Vec<Option<String>>,
+    task_names: &'a mut HashSet<String>,
+    completed: Option<&'a HashSet<String>>,
+    skip_tasks_pattern: Option<&'a Regex>,
+    active: HashSet<String>,
+    expand_parallel: bool,
+}
+
+impl PlanTraversal<'_> {
+    fn create_for_step(
+        &mut self,
+        task: &TaskIdentifier,
+        root: bool,
+        allow_private: bool,
+    ) -> Result<(), CargoMakeError> {
+        let identity = task.to_string();
+        if self
+            .completed
+            .is_some_and(|names| names.contains(&identity))
+        {
+            return Ok(());
+        }
+        if self
+            .skip_tasks_pattern
+            .is_some_and(|pattern| pattern.is_match(&task.name))
+        {
             debug!("Skipping task: {} due to skip pattern.", task.name);
             return Ok(());
         }
+        if !self.active.insert(identity.clone()) {
+            return Err(CargoMakeError::CircularReference(identity));
+        }
+        let result = self.create_for_step_inner(task, root, allow_private);
+        self.active.remove(&identity);
+        result
     }
 
-    if let Some(path) = &task.path {
-        // this is referring to a task in another file
-        // so we create a proxy task to invoke it
-        let proxy_name = format!("{}_proxy", task.name);
-
-        let path_obj = Path::new(path);
-        let (working_directory, makefile) = if path_obj.is_file() {
-            let filename = get_basename(&path_obj);
-            let working_directory = get_parent_directory(&path_obj);
-            (working_directory, filename)
-        } else {
-            (Some(path.to_string()), Some("Makefile.toml".to_string()))
-        };
-
-        let mut proxy_task = create_proxy_task(&task.name, true, false, makefile, None);
-        proxy_task.cwd = working_directory;
-
-        let step = Step {
-            name: proxy_name,
-            config: proxy_task,
-        };
-
-        debug!("Created external dependency step: {:#?}", step);
-
-        steps.push(step);
-        task_names.insert(task.to_string());
-        return Ok(());
-    }
-
-    let task_config = get_normalized_task(config, &task.name, true)?;
-
-    debug!("Normalized Task: {} config: {:#?}", task, task_config);
-
-    let is_private = task_config.private.unwrap_or_default();
-
-    if allow_private || !is_private {
-        let add = !task_config.disabled.unwrap_or(false);
-
-        if add {
-            match task_config.dependencies {
-                Some(ref dependencies) => {
-                    for dependency in dependencies {
-                        create_for_step(
-                            config,
-                            &dependency.to_owned().into(),
-                            steps,
-                            task_names,
-                            false,
-                            true,
-                            skip_tasks_pattern,
-                        )?;
-                    }
-                }
-                _ => debug!("No dependencies found for task: {}", task),
+    fn create_for_step_inner(
+        &mut self,
+        task: &TaskIdentifier,
+        root: bool,
+        allow_private: bool,
+    ) -> Result<(), CargoMakeError> {
+        if let Some(path) = &task.path {
+            let proxy_name = format!("{}_proxy", task.name);
+            let path_obj = Path::new(path);
+            let (working_directory, makefile) = if path_obj.is_file() {
+                (get_parent_directory(&path_obj), get_basename(&path_obj))
+            } else {
+                (Some(path.to_string()), Some("Makefile.toml".to_string()))
             };
 
-            if !task_names.contains(&task.name) {
-                steps.push(Step {
-                    name: task.to_string(),
-                    config: task_config,
-                });
-                task_names.insert(task.to_string());
-            } else if root {
-                return Err(CargoMakeError::CircularReference(format!("{}", task)));
-            }
+            let mut proxy_task = create_proxy_task(&task.name, true, false, makefile, None);
+            proxy_task.cwd = working_directory;
+            let step = Step {
+                name: proxy_name,
+                config: proxy_task,
+            };
+            debug!("Created external dependency step: {:#?}", step);
+            self.steps.push(step);
+            self.identities.push(Some(task.to_string()));
+            self.task_names.insert(task.to_string());
+            return Ok(());
         }
-        Ok(())
-    } else {
-        error!("Task {} is private", task);
-        Err(CargoMakeError::TaskIs(format!("{}", task), "private"))
+
+        let task_config = get_normalized_task(self.config, &task.name, true)?;
+        debug!("Normalized Task: {} config: {:#?}", task, task_config);
+
+        let is_private = task_config.private.unwrap_or_default();
+        if allow_private || !is_private {
+            let add = !task_config.disabled.unwrap_or(false);
+
+            if add {
+                let parallel = !self.expand_parallel
+                    && task_config
+                        .parallel
+                        .and_then(|value| value.concurrency(1))
+                        .is_some();
+                match task_config.dependencies {
+                    Some(ref dependencies) if parallel && !dependencies.is_empty() => {
+                        debug!("Dependencies of {} will run in forked processes.", task);
+                    }
+                    Some(ref dependencies) => {
+                        for dependency in dependencies {
+                            self.create_for_step(&dependency.to_owned().into(), false, true)?;
+                        }
+                    }
+                    _ => debug!("No dependencies found for task: {}", task),
+                };
+
+                if !self.task_names.contains(&task.name) {
+                    self.steps.push(Step {
+                        name: task.to_string(),
+                        config: task_config,
+                    });
+                    self.identities.push(Some(task.to_string()));
+                    self.task_names.insert(task.to_string());
+                } else if root {
+                    return Err(CargoMakeError::CircularReference(format!("{}", task)));
+                }
+            }
+            Ok(())
+        } else {
+            error!("Task {} is private", task);
+            Err(CargoMakeError::TaskIs(format!("{}", task), "private"))
+        }
     }
 }
 
@@ -521,6 +543,7 @@ fn add_predefined_step(
     config: &Config,
     task: &str,
     steps: &mut Vec<Step>,
+    identities: &mut Vec<Option<String>>,
 ) -> Result<(), CargoMakeError> {
     let task_config = get_normalized_task(config, task, false)?;
     let add = !task_config.disabled.unwrap_or(false);
@@ -530,6 +553,7 @@ fn add_predefined_step(
             name: task.to_string(),
             config: task_config,
         });
+        identities.push(None);
     }
     Ok(())
 }
@@ -544,6 +568,8 @@ pub(crate) struct ExecutionPlanBuilder<'a> {
     pub sub_flow: bool,
     pub skip_tasks_pattern: Option<&'a Regex>,
     pub skip_init_end_tasks: bool,
+    pub completed: Option<&'a HashSet<String>>,
+    pub expand_parallel: bool,
 }
 
 impl<'a> ExecutionPlanBuilder<'a> {
@@ -557,10 +583,18 @@ impl<'a> ExecutionPlanBuilder<'a> {
             sub_flow: false,
             skip_tasks_pattern: None,
             skip_init_end_tasks: false,
+            completed: None,
+            expand_parallel: false,
         }
     }
 
     pub fn build(&self) -> Result<ExecutionPlan, CargoMakeError> {
+        self.build_with_identities().map(|(plan, _)| plan)
+    }
+
+    pub fn build_with_identities(
+        &self,
+    ) -> Result<(ExecutionPlan, Vec<Option<String>>), CargoMakeError> {
         let Self {
             config,
             task,
@@ -570,16 +604,19 @@ impl<'a> ExecutionPlanBuilder<'a> {
             sub_flow,
             skip_tasks_pattern,
             skip_init_end_tasks,
+            completed,
+            expand_parallel,
         } = *self;
         let mut task_names = HashSet::new();
         let mut steps = Vec::new();
+        let mut identities = Vec::new();
         let default_crate_info = CrateInfo::new();
         let crate_info = crate_info.unwrap_or(&default_crate_info);
         let skip_init_end_tasks = skip_init_end_tasks || sub_flow;
 
         if !skip_init_end_tasks {
             match config.config.legacy_migration_task {
-                Some(ref task) => add_predefined_step(config, task, &mut steps)?,
+                Some(ref task) => add_predefined_step(config, task, &mut steps, &mut identities)?,
                 None => {
                     /* return Err(CargoMakeError::NotFound(String::from(
                         "Legacy migration task not defined.",
@@ -587,7 +624,7 @@ impl<'a> ExecutionPlanBuilder<'a> {
                 }
             };
             match config.config.init_task {
-                Some(ref task) => add_predefined_step(config, task, &mut steps)?,
+                Some(ref task) => add_predefined_step(config, task, &mut steps, &mut identities)?,
                 None => {
                     /* return Err(CargoMakeError::NotFound(String::from(
                         "Init task not defined.",
@@ -612,15 +649,22 @@ impl<'a> ExecutionPlanBuilder<'a> {
                     name: "workspace".to_string(),
                     config: workspace_task,
                 });
+                identities.push(None);
             } else {
-                create_for_step(
+                PlanTraversal {
                     config,
+                    steps: &mut steps,
+                    identities: &mut identities,
+                    task_names: &mut task_names,
+                    completed,
+                    skip_tasks_pattern,
+                    active: HashSet::new(),
+                    expand_parallel,
+                }
+                .create_for_step(
                     &TaskIdentifier::from_name(task),
-                    &mut steps,
-                    &mut task_names,
                     true,
                     allow_private,
-                    skip_tasks_pattern,
                 )?;
             }
         } else {
@@ -630,7 +674,7 @@ impl<'a> ExecutionPlanBuilder<'a> {
         if !skip_init_end_tasks {
             // always add end task even if already executed due to some dependency
             match config.config.end_task {
-                Some(ref task) => add_predefined_step(config, task, &mut steps)?,
+                Some(ref task) => add_predefined_step(config, task, &mut steps, &mut identities)?,
                 None => {
                     /* return Err(CargoMakeError::NotFound(String::from(
                         "Ent task not defined.",
@@ -639,6 +683,6 @@ impl<'a> ExecutionPlanBuilder<'a> {
             };
         }
 
-        Ok(ExecutionPlan { steps })
+        Ok((ExecutionPlan { steps }, identities))
     }
 }

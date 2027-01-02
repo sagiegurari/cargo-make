@@ -38,6 +38,7 @@ pub fn run(
     logger_options: Option<LoggerOptions>,
 ) -> Result<(), CargoMakeError> {
     let start_time = SystemTime::now();
+    let parallel_context = runner::take_parallel_context()?;
 
     recursion_level::increment();
 
@@ -135,6 +136,9 @@ pub fn run(
     };
 
     let env_info = environment::setup_env(cli_args, &config, task, home, &mut time_summary_vec)?;
+    if let Some(context) = &parallel_context {
+        context.restore_environment();
+    }
     time_summary::add(&mut time_summary_vec, "[Setup Env]", step_time);
 
     let crate_name = envmnt::get_or("CARGO_MAKE_CRATE_NAME", "");
@@ -178,13 +182,14 @@ pub fn run(
             cli_args.skip_init_end_tasks,
         )
     } else {
-        runner::run(
+        runner::run_with_parallel(
             config,
             task,
             env_info,
             cli_args,
             start_time,
             time_summary_vec,
+            parallel_context,
         )
     }?;
 

@@ -13,6 +13,22 @@ use duckscript::types::command::{Command, CommandInvocationContext, CommandResul
 use std::cell::RefCell;
 use std::rc::Rc;
 
+fn normalize_parallel_value(value: &mut serde_json::Value) {
+    let Some(object) = value.as_object_mut() else {
+        return;
+    };
+    if let Some(serde_json::Value::String(value)) = object.get_mut("parallel") {
+        let parsed = match value.as_str() {
+            "true" => Some(serde_json::Value::Bool(true)),
+            "false" => Some(serde_json::Value::Bool(false)),
+            _ => value.parse::<u64>().ok().map(serde_json::Value::from),
+        };
+        if let Some(parsed) = parsed {
+            object.insert("parallel".to_string(), parsed);
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CommandImpl {
     flow_info: FlowInfo,
@@ -33,7 +49,25 @@ impl Command for CommandImpl {
         if context.arguments.is_empty() {
             CommandResult::Error("No task data provided.".to_string())
         } else {
-            let task: Task = match serde_json::from_str(&context.arguments[0]) {
+            let mut value: serde_json::Value = match serde_json::from_str(&context.arguments[0]) {
+                Ok(value) => value,
+                Err(error) => return CommandResult::Error(error.to_string()),
+            };
+            normalize_parallel_value(&mut value);
+            for platform in [
+                "linux",
+                "windows",
+                "mac",
+                "freebsd",
+                "openbsd",
+                "netbsd",
+                "dragonfly",
+            ] {
+                if let Some(override_task) = value.get_mut(platform) {
+                    normalize_parallel_value(override_task);
+                }
+            }
+            let task: Task = match serde_json::from_value(value) {
                 Ok(value) => value,
                 Err(error) => return CommandResult::Error(error.to_string()),
             };
