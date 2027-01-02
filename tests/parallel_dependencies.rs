@@ -1,7 +1,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -54,16 +54,15 @@ fn parallel_helper() {
         }
     }
     if std::env::var_os("CM_RECORD").is_some() {
-        let mut file = OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(dir.join("record"))
-            .unwrap();
+        let records = dir.join("records");
+        fs::create_dir_all(&records).unwrap();
+        let mut file = tempfile::NamedTempFile::new_in(records).unwrap();
         if let Ok(caller) = std::env::var("CARGO_MAKE_HOOK_CALLER") {
             writeln!(file, "{name}:{caller}").unwrap();
         } else {
             writeln!(file, "{name}").unwrap();
         }
+        file.keep().unwrap();
     }
     if let Ok(matrix) = std::env::var("CARGO_MAKE_MATRIX_X") {
         let mut file = OpenOptions::new()
@@ -86,6 +85,49 @@ fn parallel_helper() {
     if std::env::var_os("CM_FAIL").is_some() {
         std::process::exit(7);
     }
+}
+
+fn read_record(dir: &TempDir) -> String {
+    let mut record = String::new();
+    for entry in fs::read_dir(dir.path().join("records")).unwrap() {
+        record.push_str(&fs::read_to_string(entry.unwrap().path()).unwrap());
+    }
+    record
+}
+
+#[test]
+fn concurrent_helper_records_remain_distinct() {
+    let dir = TempDir::new().unwrap();
+    let mut children = Vec::new();
+    for index in 0..32 {
+        children.push(
+            Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "parallel_helper"])
+                .env("CM_PARALLEL_DIR", dir.path())
+                .env("CM_PARALLEL_HELPER", format!("event{index}"))
+                .env("CM_RECORD", "true")
+                .env_remove("CARGO_MAKE_HOOK_CALLER")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap(),
+        );
+    }
+    for mut child in children {
+        assert!(child.wait().unwrap().success());
+    }
+    let record = read_record(&dir);
+    for index in 0..32 {
+        assert_eq!(
+            record
+                .lines()
+                .filter(|line| *line == format!("event{index}"))
+                .count(),
+            1,
+            "{record}"
+        );
+    }
+    assert_eq!(record.lines().count(), 32, "{record}");
 }
 
 fn helper(name: &str, settings: &[(&str, &str)], extra: &str) -> String {
@@ -264,7 +306,7 @@ fn completed_duplicates_and_shared_transitive_dependencies() {
     );
     let output = run(&makefile, &dir);
     success(&output);
-    let record = fs::read_to_string(dir.path().join("record")).unwrap();
+    let record = read_record(&dir);
     for (name, count) in [("already", 1), ("branch", 1), ("other", 1), ("shared", 2)] {
         assert_eq!(
             record.lines().filter(|line| *line == name).count(),
@@ -550,7 +592,7 @@ fn foreign_dependencies_are_deduplicated_and_keep_their_own_flow() {
             helper("group", &[], "dependencies = [{ name = \"foreign\", path = \"other\" }, { name = \"foreign\", path = \"other\" }]\nparallel = 2")
         );
         success(&run(&makefile, &dir));
-        let record = fs::read_to_string(dir.path().join("record")).unwrap();
+        let record = read_record(&dir);
         for name in ["foreign", "foreign_dep"] {
             assert_eq!(
                 record.lines().filter(|line| *line == name).count(),
@@ -578,7 +620,7 @@ fn child_flows_preserve_hooks_private_disabled_alias_and_conditions() {
             helper("end", &[("CM_RECORD", "true")], "")
         );
     success(&run(&makefile, &dir));
-    let record = fs::read_to_string(dir.path().join("record")).unwrap();
+    let record = read_record(&dir);
     for name in [
         "init",
         "end",
@@ -647,7 +689,7 @@ fn nested_ignored_failure_reports_only_completed_tasks() {
         helper("ok", &[("CM_RECORD", "true")], "")
     );
     success(&run(&makefile, &dir));
-    let record = fs::read_to_string(dir.path().join("record")).unwrap();
+    let record = read_record(&dir);
     assert_eq!(
         record.lines().filter(|line| *line == "ok").count(),
         1,
