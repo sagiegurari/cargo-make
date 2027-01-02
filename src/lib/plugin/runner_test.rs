@@ -450,7 +450,6 @@ fn run_task_invoked_valid() {
         assign: None,
         matrix: None,
         parallel: None,
-        jobs: None,
         clear: Some(false),
         install_crate: Some(InstallCrate::Value("my crate2".to_string())),
         install_crate_args: Some(vec!["c1".to_string(), "c2".to_string()]),

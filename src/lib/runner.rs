@@ -39,8 +39,8 @@ use crate::scriptengine;
 use crate::time_summary;
 use crate::types::{
     CliArgs, Config, DeprecationInfo, EnvInfo, EnvValue, ExecutionPlan, FlowInfo, FlowState,
-    MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step, Task, TaskHook,
-    TaskWatchOptions,
+    MatrixParallel, MaybeArray, RunTaskInfo, RunTaskName, RunTaskOptions, RunTaskRoutingInfo, Step,
+    Task, TaskHook, TaskWatchOptions,
 };
 
 fn do_in_task_working_directory<F>(step: &Step, mut action: F) -> Result<(), CargoMakeError>
@@ -532,8 +532,17 @@ pub(crate) fn run_matrix_body() -> Result<(), CargoMakeError> {
     )
 }
 
-fn matrix_jobs(jobs: Option<usize>, available: usize, combinations: usize) -> usize {
-    jobs.unwrap_or(available.max(1)).min(combinations)
+fn parallel_matrix_concurrency(
+    parallel: MatrixParallel,
+    available: usize,
+    combinations: usize,
+) -> usize {
+    let limit = match parallel {
+        MatrixParallel::Boolean(true) => available.max(1),
+        MatrixParallel::Boolean(false) => unreachable!("sequential matrix cannot be forked"),
+        MatrixParallel::Limit(limit) => limit,
+    };
+    limit.min(combinations)
 }
 
 fn run_parallel_matrix(
@@ -546,7 +555,6 @@ fn run_parallel_matrix(
     let mut child_step = step.clone();
     child_step.config.matrix = None;
     child_step.config.parallel = None;
-    child_step.config.jobs = None;
     let child = MatrixChild {
         config: flow_info.config.clone(),
         task: flow_info.task.clone(),
@@ -569,8 +577,8 @@ fn run_parallel_matrix(
     };
     let file = matrix_child_file(&child)?;
     let executable = std::env::current_exe()?;
-    let jobs = matrix_jobs(
-        step.config.jobs,
+    let concurrency = parallel_matrix_concurrency(
+        step.config.parallel.expect("parallel matrix setting"),
         thread::available_parallelism().map_or(1, |count| count.get()),
         combinations.len(),
     );
@@ -587,7 +595,7 @@ fn run_parallel_matrix(
 
     thread::scope(|scope| {
         let mut workers = Vec::new();
-        for worker in 0..jobs {
+        for worker in 0..concurrency {
             let (work_sender, work_receiver) = mpsc::channel::<usize>();
             workers.push(work_sender);
             let sender = sender.clone();
@@ -729,12 +737,15 @@ pub(crate) fn run_task_with_options(
     step: &Step,
     options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
-    let parallel = step.config.parallel.unwrap_or(false) || step.config.jobs.unwrap_or(1) > 1;
-    if step.config.jobs == Some(0) {
+    if matches!(step.config.parallel, Some(MatrixParallel::Limit(0))) {
         return Err(CargoMakeError::InvalidConfig(
-            "matrix jobs must be at least 1".to_string(),
+            "parallel must be at least 1".to_string(),
         ));
     }
+    let parallel = matches!(
+        step.config.parallel,
+        Some(MatrixParallel::Boolean(true) | MatrixParallel::Limit(_))
+    );
     if parallel && step.config.matrix.is_none() {
         return Err(CargoMakeError::InvalidConfig(
             "parallel requires a matrix".to_string(),
@@ -768,7 +779,10 @@ fn run_task_with_options_inner(
 ) -> Result<(), CargoMakeError> {
     if let Some(matrix) = &step.config.matrix {
         let combinations = expand_matrix(matrix)?;
-        if step.config.parallel.unwrap_or(false) || step.config.jobs.unwrap_or(1) > 1 {
+        if matches!(
+            step.config.parallel,
+            Some(MatrixParallel::Boolean(true) | MatrixParallel::Limit(_))
+        ) {
             return run_parallel_matrix(
                 flow_info,
                 &flow_state.borrow(),

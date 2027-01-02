@@ -2998,9 +2998,21 @@ fn expand_matrix_rejects_empty_axis_and_invalid_key() {
 }
 
 #[test]
-fn matrix_jobs_respects_available_and_cap() {
-    assert_eq!(matrix_jobs(None, 0, 5), 1);
-    assert_eq!(matrix_jobs(None, 8, 3), 3);
-    assert_eq!(matrix_jobs(Some(2), 8, 5), 2);
-    assert_eq!(matrix_jobs(Some(9), 1, 3), 3);
+fn matrix_parallel_concurrency_respects_available_and_cap() {
+    assert_eq!(
+        parallel_matrix_concurrency(MatrixParallel::Boolean(true), 0, 5),
+        1
+    );
+    assert_eq!(
+        parallel_matrix_concurrency(MatrixParallel::Boolean(true), 8, 3),
+        3
+    );
+    assert_eq!(
+        parallel_matrix_concurrency(MatrixParallel::Limit(2), 8, 5),
+        2
+    );
+    assert_eq!(
+        parallel_matrix_concurrency(MatrixParallel::Limit(9), 1, 3),
+        3
+    );
 }

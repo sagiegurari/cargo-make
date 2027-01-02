@@ -89,6 +89,78 @@ where
     Ok(value.map(|value| value.0))
 }
 
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(untagged)]
+/// Parallel matrix execution mode and optional concurrency limit.
+pub enum MatrixParallel {
+    /// Use the boolean value to enable or disable parallel execution.
+    Boolean(bool),
+    /// Enable parallel execution with this concurrency limit.
+    Limit(usize),
+}
+
+impl<'de> serde::de::Deserialize<'de> for MatrixParallel {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::de::Deserializer<'de>,
+    {
+        struct MatrixParallelVisitor;
+        impl<'de> serde::de::Visitor<'de> for MatrixParallelVisitor {
+            type Value = MatrixParallel;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a boolean or a positive integer")
+            }
+
+            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+                Ok(MatrixParallel::Boolean(value))
+            }
+
+            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                usize::try_from(value)
+                    .map(MatrixParallel::Limit)
+                    .map_err(|_| E::custom("parallel must be a boolean or a positive integer"))
+            }
+
+            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                usize::try_from(value)
+                    .map(MatrixParallel::Limit)
+                    .map_err(|_| E::custom("parallel must be a boolean or a positive integer"))
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "true" => Ok(MatrixParallel::Boolean(true)),
+                    "false" => Ok(MatrixParallel::Boolean(false)),
+                    _ => value
+                        .parse::<usize>()
+                        .map(MatrixParallel::Limit)
+                        .map_err(|_| E::custom("parallel must be a boolean or a positive integer")),
+                }
+            }
+        }
+        deserializer.deserialize_any(MatrixParallelVisitor)
+    }
+}
+
+fn deserialize_optional_matrix_parallel<'de, D>(
+    deserializer: D,
+) -> Result<Option<MatrixParallel>, D::Error>
+where
+    D: serde::de::Deserializer<'de>,
+{
+    serde::de::Deserialize::deserialize(deserializer)
+}
+
 fn get_namespaced_task_name(namespace: &str, task: &str) -> String {
     let mut namespaced_task = String::new();
 
@@ -1205,11 +1277,9 @@ pub struct Task {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
-    /// Run matrix combinations in isolated subprocesses.
-    #[serde(default, deserialize_with = "deserialize_optional_bool")]
-    pub parallel: Option<bool>,
-    /// Maximum concurrent matrix combinations.
-    pub jobs: Option<usize>,
+    /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
+    #[serde(default, deserialize_with = "deserialize_optional_matrix_parallel")]
+    pub parallel: Option<MatrixParallel>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1716,12 +1786,6 @@ impl Task {
             self.parallel = None;
         }
 
-        if task.jobs.is_some() {
-            self.jobs = task.jobs;
-        } else if override_values {
-            self.jobs = None;
-        }
-
         if task.cwd.is_some() {
             self.cwd = task.cwd.clone();
         } else if override_values {
@@ -1940,7 +2004,6 @@ impl Task {
                     assign: override_task.assign.clone(),
                     matrix: override_task.matrix.clone(),
                     parallel: override_task.parallel,
-                    jobs: override_task.jobs,
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2144,11 +2207,9 @@ pub struct PlatformOverrideTask {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
-    /// Run matrix combinations in isolated subprocesses.
-    #[serde(default, deserialize_with = "deserialize_optional_bool")]
-    pub parallel: Option<bool>,
-    /// Maximum concurrent matrix combinations.
-    pub jobs: Option<usize>,
+    /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
+    #[serde(default, deserialize_with = "deserialize_optional_matrix_parallel")]
+    pub parallel: Option<MatrixParallel>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2232,10 +2293,6 @@ impl PlatformOverrideTask {
 
             if self.parallel.is_none() {
                 self.parallel = task.parallel;
-            }
-
-            if self.jobs.is_none() {
-                self.jobs = task.jobs;
             }
 
             if self.condition.is_none() && task.condition.is_some() {

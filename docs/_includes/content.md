@@ -1714,13 +1714,12 @@ The example above runs the command 4 times: each `target` value combined with ea
 
 #### Parallel Matrix Tasks
 
-Set `parallel = true` to run matrix combinations in isolated forked processes. `jobs` limits concurrent combinations and must be at least 1. If omitted, it defaults to the available parallelism (or 1 if unavailable), capped at the number of combinations. Setting `jobs` above 1 also enables parallel execution; `jobs = 1` alone remains sequential. Parallel execution requires a matrix.
+Set `parallel = true` to run matrix combinations in isolated forked processes, using available parallelism (or 1 if unavailable), capped at the number of combinations. Set `parallel` to a positive integer to cap concurrency at that number; numeric values always enable parallel execution, including `parallel = 1`. `parallel = false` or omitting the setting keeps matrix execution sequential. Parallel execution requires a matrix.
 
 ```toml
 [tasks.build-matrix]
 matrix = { target = ["a", "b"], os = ["linux", "mac"] }
-parallel = true
-jobs = 2
+parallel = 2
 command = "cargo"
 args = ["build", "--target", "${CARGO_MAKE_MATRIX_TARGET}"]
 ```

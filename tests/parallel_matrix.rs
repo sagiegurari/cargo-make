@@ -86,7 +86,7 @@ fn matrix_worker() {
 }
 
 #[test]
-fn jobs_cap_concurrency_and_isolate_task_environment_and_cwd() {
+fn numeric_parallel_caps_concurrency_and_isolates_task_environment_and_cwd() {
     let directory = tempfile::tempdir().unwrap();
     fs::create_dir(directory.path().join("sub")).unwrap();
     let executable =
@@ -99,14 +99,13 @@ skip_rust_env_info = true
 [tasks.test]
 workspace = false
 matrix = {{ axis = ["a", "b", "c"] }}
-parallel = true
-jobs = 1
+parallel = 1
 cwd = "sub"
 env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "held", TASK_ONLY = "${{CARGO_MAKE_MATRIX_AXIS}}" }}
 command = {executable}
 args = ["--exact", "matrix_worker", "--nocapture"]
 [tasks.test.{platform}]
-jobs = 2
+parallel = 2
 "#,
         platform = platform()
     );
@@ -141,8 +140,7 @@ fn print_steps_shows_parallel_fields() {
         r#"[tasks.matrix-listing]
 workspace = false
 matrix = { axis = ["a", "b"] }
-parallel = true
-jobs = 2
+parallel = 2
 command = "echo"
 "#,
     )
@@ -164,8 +162,10 @@ command = "echo"
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(stdout.contains("parallel: Some("), "{stdout}");
-    assert!(stdout.contains("jobs: Some("), "{stdout}");
+    assert!(
+        stdout.contains("Limit(") && stdout.contains("2,"),
+        "{stdout}"
+    );
 }
 
 fn run_matrix(directory: &Path, mode: &str, extra: &str) -> Output {
@@ -179,7 +179,6 @@ skip_rust_env_info = true
 [tasks.test]
 workspace = false
 matrix = {{ axis = ["a", "b", "c"] }}
-parallel = true
 {extra}
 env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "{mode}" }}
 command = {executable}
@@ -210,13 +209,21 @@ fn run_makefile(directory: &Path, makefile: &str, task: &str) -> Output {
 fn invalid_parallel_options_are_reported() {
     for (definition, expected) in [
         (
-            "matrix = { axis = ['a'] }\njobs = 0",
-            "jobs must be at least 1",
+            "matrix = { axis = ['a'] }\nparallel = 0",
+            "parallel must be at least 1",
+        ),
+        (
+            "matrix = { axis = ['a'] }\nparallel = -1",
+            "positive integer",
+        ),
+        (
+            "matrix = { axis = ['a'] }\nparallel = 1.5",
+            "positive integer",
         ),
         ("parallel = true", "parallel requires a matrix"),
-        ("jobs = 2", "parallel requires a matrix"),
+        ("parallel = 2", "parallel requires a matrix"),
         (
-            "matrix = { axis = ['a'] }\nparallel = true\nassign = 'OUT'",
+            "matrix = { axis = ['a'] }\nparallel = 1\nassign = 'OUT'",
             "assign cannot be used",
         ),
     ] {
@@ -226,12 +233,24 @@ fn invalid_parallel_options_are_reported() {
         );
         let output = run_makefile(directory.path(), &makefile, "test");
         assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains(expected));
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stdout.contains(expected) || stderr.contains(expected),
+            "expected {expected:?} in stdout {stdout:?} or stderr {stderr:?}"
+        );
     }
+    let directory = tempfile::tempdir().unwrap();
+    let output = run_makefile(
+        directory.path(),
+        "[tasks.test]\nworkspace = false\nparallel = false\ncommand = 'echo'\n",
+        "test",
+    );
+    assert!(output.status.success());
 }
 
 #[test]
-fn jobs_implies_parallel_and_parent_environment_is_preserved() {
+fn numeric_parallel_implies_parallel_and_parent_environment_is_preserved() {
     let directory = tempfile::tempdir().unwrap();
     let executable =
         serde_json::to_string(std::env::current_exe().unwrap().to_str().unwrap()).unwrap();
@@ -248,7 +267,7 @@ script = ['echo MATRIX-DEPENDENCY']
 workspace = false
 dependencies = ["dep"]
 matrix = {{ axis = ["a", "b"] }}
-jobs = 2
+parallel = 2
 env = {{ MATRIX_TEST_DIR = {dir}, MATRIX_TEST_MODE = "pair", TASK_ONLY = "${{CARGO_MAKE_MATRIX_AXIS}}" }}
 command = {executable}
 args = ["--exact", "matrix_worker", "--nocapture"]
@@ -286,7 +305,6 @@ script = ['echo "INNER-${CARGO_MAKE_MATRIX_AXIS}"']
 workspace = false
 matrix = { axis = ["true", "false"] }
 parallel = true
-jobs = 2
 condition = { env_true = ["CARGO_MAKE_MATRIX_AXIS"] }
 run_task = "inner"
 "#;
@@ -347,9 +365,10 @@ echo "STATE-${CARGO_MAKE_INTERNAL_MATRIX_CONFIG}"
 }
 
 #[test]
-fn jobs_one_keeps_sequential_semantics_and_runs_dependencies_once() {
-    let directory = tempfile::tempdir().unwrap();
-    let makefile = r#"
+fn absent_and_false_parallel_keep_sequential_semantics_and_run_dependencies_once() {
+    for parallel in ["", "parallel = false\n"] {
+        let directory = tempfile::tempdir().unwrap();
+        let makefile = r#"
 [config]
 skip_git_env_info = true
 skip_rust_env_info = true
@@ -361,7 +380,7 @@ script = ['echo DEPENDENCY']
 workspace = false
 dependencies = ["dep"]
 matrix = { axis = ["a", "b"] }
-jobs = 1
+@@PARALLEL@@
 env = { TASK_ONLY = "${CARGO_MAKE_MATRIX_AXIS}" }
 script_runner = "@duckscript"
 script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
@@ -370,17 +389,19 @@ workspace = false
 dependencies = ["matrix"]
 script_runner = "@duckscript"
 script = ['echo "RESTORED-${CARGO_MAKE_MATRIX_AXIS}-${TASK_ONLY}"']
-"#;
-    let output = run_makefile(directory.path(), makefile, "verify");
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(stdout.matches("DEPENDENCY").count(), 1);
-    assert!(stdout.find("VALUE-a").unwrap() < stdout.find("VALUE-b").unwrap());
-    assert!(stdout.contains("RESTORED-parent-b"), "{stdout}");
+"#
+        .replace("@@PARALLEL@@", parallel);
+        let output = run_makefile(directory.path(), &makefile, "verify");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(stdout.matches("DEPENDENCY").count(), 1);
+        assert!(stdout.find("VALUE-a").unwrap() < stdout.find("VALUE-b").unwrap());
+        assert!(stdout.contains("RESTORED-parent-b"), "{stdout}");
+    }
 }
 
 #[test]
@@ -420,7 +441,7 @@ script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
 #[test]
 fn output_is_ordered_and_separated_despite_completion_order() {
     let directory = tempfile::tempdir().unwrap();
-    let output = run_matrix(directory.path(), "ordered", "jobs = 2");
+    let output = run_matrix(directory.path(), "ordered", "parallel = 10");
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{stdout}\n{stderr}");
@@ -434,7 +455,7 @@ fn output_is_ordered_and_separated_despite_completion_order() {
 
 #[test]
 fn fail_fast_and_ignore_errors() {
-    for (jobs, mode, ignore, expected) in [
+    for (limit, mode, ignore, expected) in [
         (1, "fail", false, vec!["a"]),
         (2, "fail-two", false, vec!["a", "b"]),
         (1, "fail", true, vec!["a", "b", "c"]),
@@ -443,7 +464,7 @@ fn fail_fast_and_ignore_errors() {
         let output = run_matrix(
             directory.path(),
             mode,
-            &format!("jobs = {jobs}\nignore_errors = {ignore}"),
+            &format!("parallel = {limit}\nignore_errors = {ignore}"),
         );
         assert_eq!(
             output.status.success(),

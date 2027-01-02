@@ -2,7 +2,7 @@
 
 ### v0.40.0 (2026-12-31)
 
-* Enhancement: Run matrix combinations in isolated parallel subprocesses with `parallel` and `jobs`, ordered buffered output, and fail-fast scheduling.
+* Enhancement: Run matrix combinations in isolated parallel subprocesses with `parallel = true | <number>` concurrency limits, ordered buffered output, and fail-fast scheduling.
 
 ### v0.39.0 (2026-12-31)
 
