@@ -1223,6 +1223,7 @@ fn create_platform_disabled() {
     task.linux = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1258,6 +1259,7 @@ fn create_platform_disabled() {
     task.windows = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1293,6 +1295,7 @@ fn create_platform_disabled() {
     task.mac = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1328,6 +1331,7 @@ fn create_platform_disabled() {
     task.freebsd = Some(PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: Some(true),
         description: None,
         category: None,
@@ -1578,6 +1582,7 @@ fn get_normalized_task_multi_extend() {
     let platform_task = PlatformOverrideTask {
         assign: None,
         matrix: None,
+        parallel: None,
         clear: None,
         description: None,
         category: None,

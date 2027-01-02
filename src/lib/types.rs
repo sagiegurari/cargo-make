@@ -1209,6 +1209,8 @@ pub struct Task {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
+    /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
+    pub parallel: Option<serde_json::Value>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, task points to another task and all other properties are ignored
@@ -1709,6 +1711,12 @@ impl Task {
             self.matrix = None;
         }
 
+        if task.parallel.is_some() {
+            self.parallel = task.parallel.clone();
+        } else if override_values {
+            self.parallel = None;
+        }
+
         if task.cwd.is_some() {
             self.cwd = task.cwd.clone();
         } else if override_values {
@@ -1926,6 +1934,7 @@ impl Task {
                     env: override_task.env.clone(),
                     assign: override_task.assign.clone(),
                     matrix: override_task.matrix.clone(),
+                    parallel: override_task.parallel.clone(),
                     cwd: override_task.cwd.clone(),
                     alias: None,
                     linux_alias: None,
@@ -2129,6 +2138,8 @@ pub struct PlatformOverrideTask {
     pub assign: Option<String>,
     /// Matrix axes; task runs once per cartesian combination (#1283)
     pub matrix: Option<IndexMap<String, Vec<String>>>,
+    /// Run matrix combinations in isolated subprocesses; a number limits concurrency.
+    pub parallel: Option<serde_json::Value>,
     /// The working directory for the task to execute its command/script
     pub cwd: Option<String>,
     /// if defined, the provided crate will be installed (if needed) before running the task
@@ -2208,6 +2219,10 @@ impl PlatformOverrideTask {
 
             if self.matrix.is_none() && task.matrix.is_some() {
                 self.matrix = task.matrix.clone();
+            }
+
+            if self.parallel.is_none() {
+                self.parallel = task.parallel.clone();
             }
 
             if self.condition.is_none() && task.condition.is_some() {

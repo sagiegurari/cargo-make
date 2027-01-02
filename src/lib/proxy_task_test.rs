@@ -1,5 +1,25 @@
-#[cfg(target_os = "linux")]
 use super::*;
+
+#[test]
+fn proxy_command_selects_running_binary_and_argument_shape() {
+    for (name, subcommand) in [
+        ("cargo-make", true),
+        ("cargo-make.exe", true),
+        ("makers", false),
+        ("makers.exe", false),
+    ] {
+        let path = Path::new("directory with spaces").join(name);
+        assert_eq!(
+            proxy_command(Some(&path)),
+            (path.to_str().unwrap().to_string(), subcommand)
+        );
+    }
+    assert_eq!(
+        proxy_command(Some(Path::new("other-executable"))),
+        ("cargo".to_string(), true)
+    );
+    assert_eq!(proxy_command(None), ("cargo".to_string(), true));
+}
 
 #[test]
 #[ignore]

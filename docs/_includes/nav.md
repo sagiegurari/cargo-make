@@ -38,6 +38,7 @@
     * [Setting Up Working Directory](#usage-setting-up-working-directory)
     * [Capturing Task Output](#usage-capturing-task-output)
     * [Matrix Tasks](#usage-matrix-tasks)
+        * [Parallel Matrix Tasks](#usage-matrix-parallel)
     * [Ignoring Errors](#usage-ignoring-errors)
     * [Conditions](#usage-conditions)
         * [Criteria](#usage-conditions-structure)

@@ -1,10 +1,26 @@
 use std::env;
+use std::path::Path;
 
 use crate::{logger, profile, types::Task};
 
 #[cfg(test)]
 #[path = "proxy_task_test.rs"]
 mod proxy_task_test;
+
+fn proxy_command(executable: Option<&Path>) -> (String, bool) {
+    if let Some(path) = executable {
+        if let (Some(name), Some(command)) =
+            (path.file_name().and_then(|v| v.to_str()), path.to_str())
+        {
+            match name {
+                "cargo-make" | "cargo-make.exe" => return (command.to_string(), true),
+                "makers" | "makers.exe" => return (command.to_string(), false),
+                _ => {}
+            }
+        }
+    }
+    ("cargo".to_string(), true)
+}
 
 pub(crate) fn create_proxy_task(
     task: &str,
@@ -26,13 +42,17 @@ pub(crate) fn create_proxy_task(
     profile_arg.push_str(&profile_name);
 
     //setup common args
+    let executable = env::current_exe().ok();
+    let (command, cargo_subcommand) = proxy_command(executable.as_deref());
     let mut args = vec![
-        "make".to_string(),
         "--disable-check-for-updates".to_string(),
         "--no-on-error".to_string(),
         log_level_arg.to_string(),
         profile_arg.to_string(),
     ];
+    if cargo_subcommand {
+        args.insert(0, "make".to_string());
+    }
 
     if allow_private {
         args.push("--allow-private".to_string());
@@ -63,7 +83,7 @@ pub(crate) fn create_proxy_task(
     }
 
     let mut proxy_task = Task::new();
-    proxy_task.command = Some("cargo".to_string());
+    proxy_task.command = Some(command);
     proxy_task.args = Some(args);
 
     proxy_task.get_normalized_task()

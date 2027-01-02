@@ -15,7 +15,10 @@ mod runner_test;
 use indexmap::IndexMap;
 use regex::Regex;
 use std::cell::RefCell;
+use std::io::Write;
+use std::process::Output;
 use std::rc::Rc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::SystemTime;
 
@@ -162,14 +165,28 @@ fn run_forked_task(
     flow_state: Rc<RefCell<FlowState>>,
     cleanup_task: &Option<String>,
 ) -> Result<(), CargoMakeError> {
-    // run task as a sub process
     let step = create_fork_step(flow_info);
+    let options = RunTaskOptions {
+        plugins_enabled: true,
+    };
+    run_forked_step(flow_info, flow_state, cleanup_task, &step, &options)
+}
 
+fn run_forked_step(
+    flow_info: &FlowInfo,
+    flow_state: Rc<RefCell<FlowState>>,
+    cleanup_task: &Option<String>,
+    step: &Step,
+    options: &RunTaskOptions,
+) -> Result<(), CargoMakeError> {
     match cleanup_task {
         Some(cleanup_task_name) => {
             // run the forked task (forked tasks only run a command + args)
-            let exit_code =
-                command::run_command(&step.config.command.unwrap(), &step.config.args, false)?;
+            let command_string =
+                step.config.command.as_deref().ok_or_else(|| {
+                    CargoMakeError::InvalidConfig("missing fork command".to_string())
+                })?;
+            let exit_code = command::run_command(command_string, &step.config.args, false)?;
 
             if exit_code != 0 {
                 run_cleanup_task(flow_info, flow_state, cleanup_task_name)?;
@@ -178,7 +195,7 @@ fn run_forked_task(
                 Ok(())
             }
         }
-        None => run_task(flow_info, flow_state, &step),
+        None => run_task_with_options(flow_info, flow_state, step, options),
     }
 }
 
@@ -375,6 +392,150 @@ fn expand_matrix(
     Ok(combinations)
 }
 
+const MATRIX_FORK_TASK_ENV: &str = "CARGO_MAKE_MATRIX_FORK_TASK";
+
+fn parallel_matrix_concurrency(
+    parallel: Option<&serde_json::Value>,
+    available: usize,
+    combinations: usize,
+) -> Result<Option<usize>, CargoMakeError> {
+    let limit = match parallel {
+        None | Some(serde_json::Value::Bool(false)) => return Ok(None),
+        Some(serde_json::Value::Bool(true)) => available.max(1),
+        Some(serde_json::Value::Number(number)) => number
+            .as_u64()
+            .and_then(|value| usize::try_from(value).ok())
+            .filter(|value| *value > 0)
+            .ok_or_else(|| {
+                CargoMakeError::InvalidConfig(
+                    "parallel must be a positive integer or boolean".to_string(),
+                )
+            })?,
+        _ => {
+            return Err(CargoMakeError::InvalidConfig(
+                "parallel must be a positive integer or boolean".to_string(),
+            ))
+        }
+    };
+    Ok(Some(limit.min(combinations)))
+}
+
+fn run_parallel_matrix(
+    flow_info: &FlowInfo,
+    step: &Step,
+    combinations: &[Vec<(String, String)>],
+    concurrency: usize,
+) -> Result<(), CargoMakeError> {
+    let ignore_errors = step.config.ignore_errors.unwrap_or(false);
+    let (sender, receiver) = mpsc::channel::<(usize, usize, Option<std::io::Result<Output>>)>();
+    let failed = Arc::new(Mutex::new(false));
+    let mut next = 0;
+    let mut running = 0;
+    let mut replay = 0;
+    let mut stopped = false;
+    let mut results: Vec<Option<Option<std::io::Result<Output>>>> =
+        (0..combinations.len()).map(|_| None).collect();
+    let mut first_error = None;
+
+    thread::scope(|scope| {
+        let mut workers = Vec::new();
+        for worker in 0..concurrency {
+            let (work_sender, work_receiver) = mpsc::channel::<usize>();
+            workers.push(work_sender);
+            let sender = sender.clone();
+            let mut child_flow_info = flow_info.clone();
+            child_flow_info.task = step.name.clone();
+            let mut fork_step = create_fork_step(&child_flow_info);
+            let command = fork_step.config.command.take().expect("fork proxy command");
+            let args = fork_step.config.args.take();
+            let failed = Arc::clone(&failed);
+            scope.spawn(move || {
+                while let Ok(index) = work_receiver.recv() {
+                    let should_stop = *failed.lock().expect("matrix scheduler lock poisoned");
+                    let process = if should_stop {
+                        None
+                    } else {
+                        let mut env = combinations[index].clone();
+                        env.push((MATRIX_FORK_TASK_ENV.to_string(), step.name.clone()));
+                        Some(command::run_command_get_output_with_env(
+                            &command, &args, &env,
+                        ))
+                    };
+                    let result = process;
+                    if matches!(&result, Some(Err(_)))
+                        || (!ignore_errors
+                            && matches!(&result, Some(Ok(output)) if !output.status.success()))
+                    {
+                        *failed.lock().expect("matrix scheduler lock poisoned") = true;
+                    }
+                    if sender.send((worker, index, result)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        for worker in &workers {
+            worker.send(next).expect("matrix worker terminated");
+            next += 1;
+            running += 1;
+        }
+        while running > 0 || (!stopped && next < combinations.len()) {
+            if running == 0 {
+                break;
+            }
+            let (worker, index, result) = receiver.recv().expect("matrix worker terminated");
+            running -= 1;
+            if matches!(&result, Some(Err(_)))
+                || (!ignore_errors
+                    && matches!(&result, Some(Ok(output)) if !output.status.success()))
+            {
+                stopped = true;
+            }
+            results[index] = Some(result);
+            while replay < next {
+                let Some(result) = results[replay].take() else {
+                    break;
+                };
+                match result {
+                    None => {}
+                    Some(Ok(output)) => {
+                        if let Err(error) = std::io::stdout().write_all(&output.stdout) {
+                            first_error.get_or_insert(CargoMakeError::from(error));
+                            stopped = true;
+                        }
+                        if let Err(error) = std::io::stderr().write_all(&output.stderr) {
+                            first_error.get_or_insert(CargoMakeError::from(error));
+                            stopped = true;
+                        }
+                        if !output.status.success() && !ignore_errors {
+                            first_error.get_or_insert(CargoMakeError::ExitCodeError(
+                                output.status.code().unwrap_or(-1),
+                            ));
+                        }
+                    }
+                    Some(Err(error)) => {
+                        first_error.get_or_insert(CargoMakeError::from(error));
+                        stopped = true;
+                    }
+                }
+                replay += 1;
+            }
+            if !stopped
+                && !*failed.lock().expect("matrix scheduler lock poisoned")
+                && next < combinations.len()
+            {
+                workers[worker]
+                    .send(next)
+                    .expect("matrix worker terminated");
+                next += 1;
+                running += 1;
+            }
+        }
+        drop(workers);
+    });
+    first_error.map_or(Ok(()), Err)
+}
+
 pub(crate) fn run_task(
     flow_info: &FlowInfo,
     flow_state: Rc<RefCell<FlowState>>,
@@ -412,6 +573,17 @@ pub(crate) fn run_task_with_options(
     step: &Step,
     options: &RunTaskOptions,
 ) -> Result<(), CargoMakeError> {
+    let parallel = parallel_matrix_concurrency(step.config.parallel.as_ref(), 1, 1)?.is_some();
+    if parallel && step.config.matrix.is_none() {
+        return Err(CargoMakeError::InvalidConfig(
+            "parallel requires a matrix".to_string(),
+        ));
+    }
+    if parallel && step.config.assign.is_some() {
+        return Err(CargoMakeError::InvalidConfig(
+            "assign cannot be used with a parallel matrix".to_string(),
+        ));
+    }
     match &step.config.assign {
         Some(assign_name) => {
             validate_assign_name(assign_name)?;
@@ -435,6 +607,13 @@ fn run_task_with_options_inner(
 ) -> Result<(), CargoMakeError> {
     if let Some(matrix) = &step.config.matrix {
         let combinations = expand_matrix(matrix)?;
+        if let Some(concurrency) = parallel_matrix_concurrency(
+            step.config.parallel.as_ref(),
+            thread::available_parallelism().map_or(1, |count| count.get()),
+            combinations.len(),
+        )? {
+            return run_parallel_matrix(flow_info, step, &combinations, concurrency);
+        }
         let mut previous: Vec<(String, Option<std::ffi::OsString>)> = Vec::new();
         for (env_name, _) in &combinations[0] {
             previous.push((env_name.clone(), std::env::var_os(env_name)));
@@ -885,7 +1064,28 @@ pub fn run(
 
     let flow_state_rc = Rc::new(RefCell::new(flow_state));
 
-    if flow_info.disable_on_error || flow_info.config.config.on_error_task.is_none() {
+    let matrix_fork_task = std::env::var(MATRIX_FORK_TASK_ENV).ok();
+    if matrix_fork_task.as_deref() == Some(task) {
+        std::env::remove_var(MATRIX_FORK_TASK_ENV);
+        let mut task_config = get_normalized_task(&flow_info.config, task, true)?;
+        task_config.matrix = None;
+        task_config.parallel = None;
+        task_config.dependencies = None;
+        let execution_plan = ExecutionPlan {
+            steps: vec![Step {
+                name: task.to_string(),
+                config: task_config,
+            }],
+        };
+        match run_task_flow(&flow_info, flow_state_rc.clone(), &execution_plan) {
+            Err(CargoMakeError::ExitCodeError(code)) if (1..=255).contains(&code) => {
+                return Err(CargoMakeError::ExitCode(std::process::ExitCode::from(
+                    code as u8,
+                )));
+            }
+            result => result?,
+        }
+    } else if flow_info.disable_on_error || flow_info.config.config.on_error_task.is_none() {
         run_flow(&flow_info, flow_state_rc.clone(), false)?;
     } else {
         run_protected_flow(&flow_info, flow_state_rc.clone())?;

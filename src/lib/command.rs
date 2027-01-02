@@ -199,13 +199,35 @@ pub(crate) fn run_command_get_output(
     args: &Option<Vec<String>>,
     capture_output: bool,
 ) -> io::Result<Output> {
+    run_command_get_output_for_program(
+        std::ffi::OsStr::new(command_string),
+        args,
+        capture_output,
+        &[],
+    )
+}
+
+pub(crate) fn run_command_get_output_with_env(
+    command_string: &str,
+    args: &Option<Vec<String>>,
+    env: &[(String, String)],
+) -> io::Result<Output> {
+    run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, true, env)
+}
+
+fn run_command_get_output_for_program(
+    program: &std::ffi::OsStr,
+    args: &Option<Vec<String>>,
+    capture_output: bool,
+    env: &[(String, String)],
+) -> io::Result<Output> {
     let ctrl_c_handling = UnstableFeature::CtrlCHandling.is_env_set();
     let silent = is_silent();
     let capture_assign = output_capture_active();
     let capture_output = capture_output || capture_assign;
 
-    debug!("Execute Command: {}", command_string);
-    let mut command = Command::new(command_string);
+    debug!("Execute Command: {}", program.to_string_lossy());
+    let mut command = Command::new(program);
 
     match *args {
         Some(ref args_vec) => {
@@ -214,9 +236,14 @@ pub(crate) fn run_command_get_output(
         None => debug!("No command args defined."),
     };
 
+    command.envs(env.iter().map(|(key, value)| (key, value)));
     command.stdin(Stdio::inherit());
 
-    if silent && !capture_assign && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT") {
+    if silent
+        && !capture_assign
+        && !capture_output
+        && !envmnt::is("CARGO_MAKE_COMMAND_FORCE_OUTPUT")
+    {
         command.stdout(Stdio::null()).stderr(Stdio::null());
     } else if ctrl_c_handling {
         if capture_output {
@@ -306,8 +333,8 @@ pub(crate) fn run_command(
     args: &Option<Vec<String>>,
     validate: bool,
 ) -> Result<i32, CargoMakeError> {
-    let output = run_command_get_output(command_string, args, false);
-
+    let output =
+        run_command_get_output_for_program(std::ffi::OsStr::new(command_string), args, false, &[]);
     let exit_code = get_exit_code_from_output(&output, !validate);
 
     if validate {
