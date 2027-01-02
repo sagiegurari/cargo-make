@@ -210,6 +210,53 @@ fn run_makefile(directory: &Path, makefile: &str, task: &str) -> Output {
 }
 
 #[test]
+fn forked_matrix_uses_current_binary_without_cargo_on_path() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("Makefile.toml"),
+        r#"[config]
+skip_git_env_info = true
+skip_rust_env_info = true
+skip_crate_env_info = true
+[tasks.matrix]
+workspace = false
+matrix = { axis = ["a", "b"] }
+parallel = 1
+script_runner = "@duckscript"
+script = ['echo "VALUE-${CARGO_MAKE_MATRIX_AXIS}"']
+[tasks.outer]
+workspace = false
+run_task = { name = "matrix", fork = true }
+"#,
+    )
+    .unwrap();
+    for (binary, subcommand) in [
+        (env!("CARGO_BIN_EXE_cargo-make"), true),
+        (env!("CARGO_BIN_EXE_makers"), false),
+    ] {
+        let mut command = Command::new(binary);
+        command
+            .current_dir(directory.path())
+            .env("PATH", directory.path());
+        if subcommand {
+            command.arg("make");
+        }
+        let output = command
+            .args(["--disable-check-for-updates", "--no-color", "outer"])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{binary}\n{stdout}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(stdout.contains("VALUE-a"), "{stdout}");
+        assert!(stdout.contains("VALUE-b"), "{stdout}");
+    }
+}
+
+#[test]
 fn invalid_parallel_options_are_reported() {
     for (definition, expected) in [
         (
