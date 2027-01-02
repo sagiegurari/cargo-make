@@ -35,6 +35,7 @@ fn assert_cli_args(cli_args_ref1: &CliArgs, cli_args_ref2: &CliArgs) {
     assert_eq!(cli_args1.task, cli_args2.task);
     assert_eq!(cli_args1.profile.unwrap(), cli_args2.profile.unwrap());
     assert_eq!(cli_args1.log_level, cli_args2.log_level);
+    assert_eq!(cli_args1.log_output, cli_args2.log_output);
     assert_eq!(cli_args1.disable_color, cli_args2.disable_color);
     assert_eq!(cli_args1.cwd, cli_args2.cwd);
     assert_eq!(cli_args1.env, cli_args2.env);
@@ -116,6 +117,32 @@ fn parse_args_help_short() {
         ),
         format!("{:?}", default_parse_cli_args(vec!["-h"]).err().unwrap())
     );
+}
+
+#[test]
+fn help_option_descriptions_are_aligned() {
+    let spec = create_cli(&GlobalConfig::new(), CliSpec::new(), true);
+    let help = cliparser::help(&spec);
+    let content = include_str!("../../docs/_includes/content.md");
+    let readme = include_str!("../../README.md");
+
+    for text in [&help[..], content, readme] {
+        for (option, description) in [
+            ("--log-output <LOG OUTPUT>", "The log output stream"),
+            ("--loglevel, -l <LOG LEVEL>", "The log level"),
+            ("--verbose, -v", "Sets the log level to verbose"),
+            (
+                "--env-file <FILE>",
+                "Set environment variables from provided file",
+            ),
+        ] {
+            let line = text
+                .lines()
+                .find(|line| line.trim_start().starts_with(option))
+                .unwrap();
+            assert_eq!(line.find(description), Some(41), "{line}");
+        }
+    }
 }
 
 #[test]

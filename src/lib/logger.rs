@@ -11,8 +11,9 @@ use crate::recursion_level;
 use crate::types::FlowInfo;
 use colored::{ColoredString, Colorize};
 use log::{Level, LevelFilter};
-use std::io::stdout;
+use std::io::{stderr, stdout, Write};
 use std::process::exit;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Debug, PartialEq)]
 /// The log levels
@@ -27,6 +28,66 @@ pub(crate) enum LogLevel {
 }
 
 /// The logger options used to initialize the logger
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The stream cargo-make log messages are written to
+pub enum LogOutput {
+    /// Standard output (legacy behavior)
+    Stdout,
+    /// Standard error (default)
+    Stderr,
+}
+
+impl LogOutput {
+    /// Parses stdout/stderr (case insensitive), None for any other value
+    pub(crate) fn parse(value: &str) -> Option<LogOutput> {
+        match value.trim().to_lowercase().as_str() {
+            "stdout" => Some(LogOutput::Stdout),
+            "stderr" => Some(LogOutput::Stderr),
+            _ => None,
+        }
+    }
+    /// Returns the stream name
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            LogOutput::Stdout => "stdout",
+            LogOutput::Stderr => "stderr",
+        }
+    }
+}
+
+static LOG_TO_STDOUT: AtomicBool = AtomicBool::new(false);
+
+/// Sets the stream used by subsequent log messages
+pub(crate) fn set_log_output(output: LogOutput) {
+    LOG_TO_STDOUT.store(matches!(output, LogOutput::Stdout), Ordering::Relaxed);
+    envmnt::set("CARGO_MAKE_LOG_OUTPUT", output.name());
+}
+
+/// Returns the stream currently used by log messages
+pub(crate) fn get_log_output() -> LogOutput {
+    if LOG_TO_STDOUT.load(Ordering::Relaxed) {
+        LogOutput::Stdout
+    } else {
+        LogOutput::Stderr
+    }
+}
+
+/// Resolves log output by precedence: CLI, env, makefile config, global config, stderr.
+/// Invalid values are ignored and resolution continues to the next source.
+pub(crate) fn resolve_log_output(
+    cli: Option<&str>,
+    env: Option<&str>,
+    makefile: Option<&str>,
+    global: Option<&str>,
+) -> LogOutput {
+    for value in [cli, env, makefile, global].into_iter().flatten() {
+        if let Some(output) = LogOutput::parse(value) {
+            return output;
+        }
+    }
+    LogOutput::Stderr
+}
+
 pub struct LoggerOptions {
     /// Name to prefix each log message
     pub name: String,
@@ -34,6 +95,8 @@ pub struct LoggerOptions {
     pub level: String,
     /// True to printout colorful output
     pub color: bool,
+    /// The stream to write log messages to
+    pub output: LogOutput,
 }
 
 pub(crate) fn get_level(level_name: &str) -> LogLevel {
@@ -120,6 +183,7 @@ pub(crate) fn should_reduce_output(flow_info: &FlowInfo) -> bool {
 ///
 /// * `level_name` - The log level name ('verbose', 'info', 'error', 'off')
 pub(crate) fn init(options: &LoggerOptions) {
+    set_log_output(options.output);
     let level_name = &options.level;
     let color = options.color;
 
@@ -167,10 +231,17 @@ pub(crate) fn init(options: &LoggerOptions) {
             }
         })
         .level(log_level)
-        .chain(stdout())
+        .chain(fern::Output::call(|record| {
+            let text = record.args().to_string();
+            if matches!(get_log_output(), LogOutput::Stdout) {
+                let _unused = writeln!(stdout(), "{text}");
+            } else {
+                let _unused = writeln!(stderr(), "{text}");
+            }
+        }))
         .apply();
 
     if result.is_err() {
-        println!("Unable to setup logger.");
+        eprintln!("Unable to setup logger.");
     }
 }

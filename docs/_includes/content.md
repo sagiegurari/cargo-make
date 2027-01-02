@@ -3706,6 +3706,7 @@ OPTIONS:
     --env-file <FILE>                    Set environment variables from provided file
     --env, -e <ENV>                      Set environment variables
     --loglevel, -l <LOG LEVEL>           The log level (verbose, info, error, off) [default: info]
+    --log-output <LOG OUTPUT>            The log output stream (stdout, stderr) [default: stderr]
     --verbose, -v                        Sets the log level to verbose (shorthand for --loglevel verbose)
     --quiet                              Sets the log level to error (shorthand for --loglevel error)
     --silent                             Sets the log level to off (shorthand for --loglevel off)
@@ -4088,6 +4089,9 @@ The following example `config.toml` shows all possible options with their defaul
 # The default log level if not defined by the `--loglevel` CLI argument
 log_level = "info"
 
+# The default log output stream if not defined by the `--log-output` CLI argument (stdout, stderr)
+log_output = "stderr"
+
 # The default configuration whether output coloring is disabled
 disable_color = false
 
@@ -4177,6 +4181,31 @@ Tasks which only install some dependency but do not invoke any command start wit
 [tasks.install-rust-src]
 install_crate = { rustup_component_name = "rust-src" }
 ```
+
+<a name="usage-log-output"></a>
+### Log Output
+
+By default, cargo-make log messages (the `[cargo-make] INFO - ...` lines) are written to **stderr**, so task/script stdout stays clean and can be piped or captured on its own. Task commands and scripts keep writing to their own stdout/stderr as before, and requested output such as `--help`, `--version` and step listings stays on stdout.
+
+To restore the legacy behavior and write log messages to stdout, set the log output to `stdout` in any of the following ways (listed by precedence, highest first):
+
+* CLI argument: `cargo make --log-output stdout <task>`
+* Environment variable: `CARGO_MAKE_LOG_OUTPUT=stdout`
+* Makefile config section:
+
+```toml
+[config]
+log_output = "stdout"
+```
+
+* Global configuration file (see [Global Configuration](#cargo-make-global-config)):
+
+```toml
+log_output = "stdout"
+```
+
+The only valid values are `stdout` and `stderr` (case insensitive). Invalid values are ignored and the next configuration source is used, falling back to `stderr`.<br>
+Note that the makefile `[config]` value is applied once the makefile is loaded, so any log messages printed before that (for example while loading the makefile) use the CLI, environment, global configuration or default value.
 
 <a name="error-codes"></a>
 ## Error Codes

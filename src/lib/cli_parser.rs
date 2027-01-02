@@ -69,6 +69,10 @@ fn get_args(
         || envmnt::is("CARGO_MAKE_DISABLE_COLOR")
         || default_disable_color;
 
+    cli_args.log_output = cli_parsed
+        .get_first_value("log-output")
+        .map(|value| value.to_string());
+
     cli_args.print_time_summary = cli_parsed.arguments.contains("time-summary")
         || envmnt::is("CARGO_MAKE_PRINT_TIME_SUMMARY");
 
@@ -344,6 +348,17 @@ fn add_arguments(spec: CliSpec, default_task_name: &str, default_log_level: &str
             default_value: None,
             help: Some(ArgumentHelp::Text(
                 "Sets the log level to off (shorthand for --loglevel off)".to_string(),
+            )),
+        })
+        .add_argument(Argument {
+            name: "log-output".to_string(),
+            key: vec!["--log-output".to_string()],
+            argument_occurrence: ArgumentOccurrence::Single,
+            value_type: ArgumentValueType::Single,
+            default_value: None,
+            help: Some(ArgumentHelp::TextAndParam(
+                "The log output stream (stdout, stderr) [default: stderr]".to_string(),
+                "LOG OUTPUT".to_string(),
             )),
         })
         .add_argument(Argument {

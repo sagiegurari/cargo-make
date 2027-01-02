@@ -223,6 +223,8 @@ pub struct CliArgs {
     pub profile: Option<String>,
     /// Log level name
     pub log_level: String,
+    /// Log output stream from CLI (stdout/stderr), None if not set
+    pub log_output: Option<String>,
     /// Disables colorful output
     pub disable_color: bool,
     /// Task completion for given shell
@@ -282,6 +284,7 @@ impl Default for CliArgs {
             task: "default".to_string(),
             profile: None,
             log_level: "info".to_string(),
+            log_output: None,
             disable_color: false,
             completion: None,
             cwd: None,
@@ -338,6 +341,8 @@ pub struct GlobalConfig {
     pub file_name: Option<String>,
     /// Default log level
     pub log_level: Option<String>,
+    /// Default log output stream (stdout/stderr)
+    pub log_output: Option<String>,
     /// Default output coloring
     pub disable_color: Option<bool>,
     /// Default task name
@@ -2491,6 +2496,8 @@ pub struct ConfigSection {
     pub skip_crate_env_info: Option<bool>,
     /// True to reduce console output for non CI execution
     pub reduce_output: Option<bool>,
+    /// Log output stream (stdout/stderr), defaults to stderr
+    pub log_output: Option<String>,
     /// True to print time summary at the end of the flow
     pub time_summary: Option<bool>,
     /// Automatically load cargo aliases as cargo-make tasks
@@ -2636,6 +2643,10 @@ impl ConfigSection {
 
         if extended.reduce_output.is_some() {
             self.reduce_output = extended.reduce_output;
+        }
+
+        if extended.log_output.is_some() {
+            self.log_output = extended.log_output.clone();
         }
 
         if extended.time_summary.is_some() {

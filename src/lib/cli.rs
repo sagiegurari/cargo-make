@@ -14,7 +14,7 @@ use crate::descriptor;
 use crate::environment;
 use crate::error::CargoMakeError;
 use crate::logger;
-use crate::logger::LoggerOptions;
+use crate::logger::{resolve_log_output, set_log_output, LogOutput, LoggerOptions};
 use crate::profile;
 use crate::recursion_level;
 use crate::runner;
@@ -41,10 +41,27 @@ pub fn run(
 
     recursion_level::increment();
 
+    let env_log_output = std::env::var("CARGO_MAKE_LOG_OUTPUT").ok();
+    let log_output_explicit = cli_args
+        .log_output
+        .as_deref()
+        .and_then(LogOutput::parse)
+        .is_some()
+        || env_log_output
+            .as_deref()
+            .and_then(LogOutput::parse)
+            .is_some();
+
     logger::init(&logger_options.unwrap_or(LoggerOptions {
         name: String::from(env!("CARGO_PKG_NAME")),
         level: cli_args.log_level.clone(),
         color: !cli_args.disable_color,
+        output: resolve_log_output(
+            cli_args.log_output.as_deref(),
+            env_log_output.as_deref(),
+            None,
+            global_config.log_output.as_deref(),
+        ),
     }));
 
     if recursion_level::is_top() {
@@ -96,6 +113,17 @@ pub fn run(
 
     let experimental = cli_args.experimental;
     let config = descriptor::load(build_file, force_makefile, env, experimental)?;
+
+    if !log_output_explicit {
+        if let Some(output) = config
+            .config
+            .log_output
+            .as_deref()
+            .and_then(LogOutput::parse)
+        {
+            set_log_output(output);
+        }
+    }
 
     let mut time_summary_vec = vec![];
     time_summary::add(&mut time_summary_vec, "[Load Makefiles]", start_time);
